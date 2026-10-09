@@ -1,0 +1,9 @@
+{
+  "name": "mi-app-paypal-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node start.js", "test": "node --test" },
+  "dependencies": { "dotenv": "^16.4.7", "express": "^4.21.2" }
+}

@@ -1,0 +1,7 @@
+{
+  "SMTP_USERNAME": "tu_correo@example.com",
+  "SMTP_PASSWORD": "TU_CONTRASENA_DE_APLICACION",
+  "INITIAL_ADMIN_EMAIL": "admin@example.com",
+  "INITIAL_ADMIN_PASSWORD": "ELIGE_UNA_CONTRASENA",
+  "PAYPAL_BACKEND_URL": "http://10.0.2.2:3000"
+}
