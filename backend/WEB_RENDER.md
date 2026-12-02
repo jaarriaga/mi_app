@@ -178,6 +178,44 @@ Resultados de esta entrega (2 de diciembre de 2026):
 
 ## Render y GitHub: preparado, todavía no publicado
 
+### Modalidad gratuita solicitada
+
+La configuración `render.yaml` actual sigue siendo **Starter de pago con disco**.
+No aplicarla para una publicación gratuita. Cambiar únicamente `plan` a `free`
+no conserva usuarios ni pedidos: Render pierde las escrituras locales al reiniciar.
+
+Para una publicación gratuita persistente se propone Render Free para Node/Web y
+una base externa gratuita, por ejemplo Neon Free (PostgreSQL). Esto requiere una
+adaptación real del backend: el código actual usa SQLite síncrono, no consume
+`DATABASE_URL` y no puede conectarse a PostgreSQL solo añadiendo esa variable.
+
+Antes de preparar el Blueprint gratuito deben resolverse todos estos almacenes:
+
+- `commerce.sqlite`: usuarios, recuperación, carrito, productos, pedidos y comprobantes.
+- `digital.sqlite`: capturas, órdenes digitales, intentos/eventos y tareas con idempotencia.
+- `gestopago-catalog.sqlite`: catálogo e intentos de actualización; no perder el control diario.
+- `login-sessions.json` y `orders.json`: sesiones y comprobación de PayPal físico.
+- Metadatos privados de tokens si posteriormente se autoriza Gestopago remoto.
+
+La migración debe conservar las bases locales, probarse con copias temporales y
+mantener los límites e identificadores de pago. No usar copias periódicas del archivo
+SQLite como sustituto de persistencia transaccional antes de capturar un pago.
+
+El SMTP de Gmail tampoco funcionará en los puertos bloqueados de Render Free.
+El backend ya admite correo HTTPS con `MAIL_TRANSPORT=resend`, `RESEND_API_KEY` y
+`MAIL_FROM`; se necesita una cuenta y remitente autorizados. El dominio de pruebas
+de un proveedor no permite asumir que podrán entrar todos los usuarios del profesor.
+Si no se cuenta con un dominio autorizado, elegir y comprobar un transporte compatible
+antes de desplegar. No quitar el segundo factor ni publicar códigos como solución.
+
+Primeros pasos externos: conectar la cuenta de Render y crear un proyecto **Free**
+en la base elegida. Guardar las credenciales solamente en archivos privados del
+servidor o secretos del despliegue, nunca en mensajes, Flutter ni GitHub. Todavía no
+se ha implementado la adaptación PostgreSQL ni creado un servicio gratuito.
+
+Fuentes: [Render Free](https://render.com/docs/free),
+[Neon Free](https://neon.com/pricing), [correo HTTPS](https://resend.com/docs/api-reference/emails/send-email).
+
 `Dockerfile` compila Flutter Web sin secretos y Node sirve el build y la API bajo
 el mismo origen HTTPS. `.dockerignore` excluye configuraciones locales, bases, claves,
 APK y dependencias. `render.yaml` prepara **una instancia Starter con disco persistente**;
