@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'dart:convert';
 
 import 'package:mailer/mailer.dart';
@@ -34,14 +36,19 @@ class MailHelper {
     return const HtmlEscape().convert(valor?.toString() ?? '');
   }
 
-  static Future<void> enviarCodigoInicioSesion(String destino, String codigo) async {
+  static Future<void> enviarCodigoInicioSesion(
+    String destino,
+    String codigo,
+  ) async {
     final message = Message()
       ..from = const Address(_username, 'Mi App')
       ..recipients.add(destino)
       ..subject = 'Código para iniciar sesión'
-      ..text = 'Tu código para iniciar sesión es: $codigo. '
+      ..text =
+          'Tu código para iniciar sesión es: $codigo. '
           'Vence en 5 minutos. Si no intentaste iniciar sesión, ignora este mensaje.'
-      ..html = '''
+      ..html =
+          '''
         <html><body style="font-family: Arial, sans-serif; padding: 20px">
           <h2>Código para iniciar sesión</h2>
           <p>Ingresa este código en la aplicación:</p>
@@ -56,7 +63,10 @@ class MailHelper {
   // RECUPERACIÓN DE CONTRASEÑA
   // =========================================================
 
-  static Future<void> enviarRecuperacionPassword(String destino, String passwordTemporal) async {
+  static Future<void> enviarRecuperacionPassword(
+    String destino,
+    String passwordTemporal,
+  ) async {
     final message = Message()
       ..from = const Address(_username, 'Mi App')
       ..recipients.add(destino)
@@ -128,12 +138,12 @@ class MailHelper {
     try {
       await send(message, _smtpServer);
 
-      print(
+      debugPrint(
         'Correo enviado correctamente '
         'a $destino',
       );
     } catch (e) {
-      print('Error enviando correo: $e');
+      debugPrint('Error enviando correo: $e');
 
       rethrow;
     }
@@ -164,7 +174,9 @@ class MailHelper {
       };
       for (final identificador in identificadores.entries) {
         if (identificador.value.isEmpty) continue;
-        datosPaypalTexto.writeln('${identificador.key}: ${identificador.value}');
+        datosPaypalTexto.writeln(
+          '${identificador.key}: ${identificador.value}',
+        );
         datosPaypalHtml.write(
           '<p style="overflow-wrap: anywhere;">'
           '<strong>${_html(identificador.key)}:</strong> '
@@ -251,7 +263,8 @@ class MailHelper {
     // DATOS DE LA DIRECCIÓN
     // =======================================================
 
-    final nombreDireccion = direccion['nombre_direccion']?.toString() ?? 'Dirección de entrega';
+    final nombreDireccion =
+        direccion['nombre_direccion']?.toString() ?? 'Dirección de entrega';
 
     final receptor = direccion['nombre_receptor']?.toString() ?? '';
 
@@ -598,12 +611,12 @@ Gracias por tu compra.
     try {
       await send(message, _smtpServer);
 
-      print(
+      debugPrint(
         'Confirmación del pedido '
         '#$pedidoId enviada a $destino',
       );
     } catch (e) {
-      print(
+      debugPrint(
         'Error enviando confirmación '
         'de compra: $e',
       );

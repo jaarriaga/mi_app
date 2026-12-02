@@ -5,7 +5,14 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'package:bcrypt/bcrypt.dart';
+
 import 'services/paypal_service.dart';
+import 'services/gestopago_repository.dart';
+import 'services/gestopago_service.dart';
+import 'models/servicio_gestopago_model.dart';
+import 'services/backend_config.dart';
+import 'services/app_backend.dart';
+import 'services/browser_catalog_repository.dart';
 
 class SQLHelper {
   static const List<Map<String, Object>> _productosIniciales = [
@@ -68,9 +75,35 @@ class SQLHelper {
   static int? _usuarioActualId;
 
   static int? get usuarioActualId => _usuarioActualId;
+  static bool get usaBackend => BackendConfig.useServerStorage;
+  static final BrowserCatalogRepository _browserCatalog =
+      BrowserCatalogRepository();
+
+  static Future<GestopagoRepository> repositorioServicios() async =>
+      usaBackend ? _browserCatalog : GestopagoRepository(await db());
+  static Future<void> guardarCatalogoServicios(
+    CatalogoGestopago catalogo,
+  ) async => (await repositorioServicios()).sincronizar(catalogo);
+  static Future<List<ServicioGestopago>> consultarServicios({
+    int? categoria,
+    int? proveedor,
+    String busqueda = '',
+    int limit = 50,
+    int offset = 0,
+  }) async => (await repositorioServicios()).consultar(
+    categoria: categoria,
+    proveedor: proveedor,
+    busqueda: busqueda,
+    limit: limit,
+    offset: offset,
+  );
+  static Future<ServicioGestopago?> obtenerServicio(int idProducto) async =>
+      (await repositorioServicios()).obtener(idProducto);
 
   static void cerrarSesion() {
+    GestopagoService.cerrarSesion(revocar: true);
     _usuarioActualId = null;
+    _browserCatalog.clear();
   }
 
   // =========================================================
@@ -80,6 +113,11 @@ class SQLHelper {
   // =========================================================
 
   static Future<Database> db() async {
+    if (usaBackend) {
+      throw UnsupportedError(
+        'El almacenamiento compartido se administra en el backend',
+      );
+    }
     final ruta = join(await getDatabasesPath(), 'mi_app.db');
 
     return openDatabase(
@@ -90,7 +128,7 @@ class SQLHelper {
       // VERSIÓN ACTUAL DE LA BASE DE DATOS
 
       // =====================================================
-      version: 6,
+      version: 8,
 
       // =====================================================
 
@@ -107,6 +145,7 @@ class SQLHelper {
 
       // =====================================================
       onCreate: (database, version) async {
+        await GestopagoRepository.crearTablas(database);
         // ===============================================
 
         // TABLA DE ROLES
@@ -561,7 +600,9 @@ class SQLHelper {
         const adminEmail = String.fromEnvironment('INITIAL_ADMIN_EMAIL');
         const adminPassword = String.fromEnvironment('INITIAL_ADMIN_PASSWORD');
         if (adminEmail.isEmpty || adminPassword.isEmpty) {
-          throw Exception('Configura INITIAL_ADMIN_EMAIL e INITIAL_ADMIN_PASSWORD con --dart-define-from-file=app_config.local.json antes de crear la base de datos.');
+          throw Exception(
+            'Configura INITIAL_ADMIN_EMAIL e INITIAL_ADMIN_PASSWORD con --dart-define-from-file=app_config.local.json antes de crear la base de datos.',
+          );
         }
         final adminHash = hashearPassword(adminPassword);
 
@@ -955,18 +996,37 @@ class SQLHelper {
 
         if (oldVersion < 6) {
           final columns = await database.rawQuery('PRAGMA table_info(pedido)');
-          for (final name in ['paypal_order_id', 'paypal_capture_id', 'estado_pago']) {
+          for (final name in [
+            'paypal_order_id',
+            'paypal_capture_id',
+            'estado_pago',
+          ]) {
             if (!columns.any((column) => column['name'] == name)) {
-              await database.execute('ALTER TABLE pedido ADD COLUMN $name TEXT');
+              await database.execute(
+                'ALTER TABLE pedido ADD COLUMN $name TEXT',
+              );
             }
           }
-          await database.execute('CREATE UNIQUE INDEX IF NOT EXISTS pedido_paypal_order_unique ON pedido(paypal_order_id)');
-          await database.execute('CREATE UNIQUE INDEX IF NOT EXISTS pedido_paypal_capture_unique ON pedido(paypal_capture_id)');
+          await database.execute(
+            'CREATE UNIQUE INDEX IF NOT EXISTS pedido_paypal_order_unique ON pedido(paypal_order_id)',
+          );
+          await database.execute(
+            'CREATE UNIQUE INDEX IF NOT EXISTS pedido_paypal_capture_unique ON pedido(paypal_capture_id)',
+          );
+        }
+
+        if (oldVersion < 7) {
+          await GestopagoRepository.crearTablas(database);
+        }
+        if (oldVersion < 8) {
+          await GestopagoRepository.crearTablaLogos(database);
         }
 
         // En instalaciones existentes solo agrega el catálogo si aún está vacío.
         if (oldVersion < 5) {
-          final conteo = await database.rawQuery('SELECT COUNT(*) AS total FROM producto');
+          final conteo = await database.rawQuery(
+            'SELECT COUNT(*) AS total FROM producto',
+          );
           if ((conteo.first['total'] as int) == 0) {
             for (final producto in _productosIniciales) {
               await database.insert('producto', producto);
@@ -1008,11 +1068,31 @@ class SQLHelper {
 
     required int roleId,
   }) async {
+    if (usaBackend) {
+      return (await AppBackend.request(
+            'auth/register',
+            public: true,
+            body: {
+              'nombre': nombre,
+              'descripcion': descripcion,
+              'correo': correo,
+              'password': password,
+            },
+          ))['id']
+          as int;
+    }
+
     final database = await db();
 
     final passwordHash = hashearPassword(password);
 
-    final datos = {'nombre': nombre, 'desc': descripcion, 'pass': passwordHash, 'correo': correo, 'role_id': roleId};
+    final datos = {
+      'nombre': nombre,
+      'desc': descripcion,
+      'pass': passwordHash,
+      'correo': correo,
+      'role_id': roleId,
+    };
 
     return await database.insert('user_app', datos);
   }
@@ -1024,6 +1104,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerUsuarios() async {
+    if (usaBackend) return AppBackend.rows('obtenerUsuarios');
+
     final database = await db();
 
     return await database.query('user_app', orderBy: 'id ASC');
@@ -1036,9 +1118,16 @@ class SQLHelper {
   // =========================================================
 
   static Future<Map<String, dynamic>?> obtenerUsuarioPorId(int id) async {
+    if (usaBackend) return AppBackend.row('obtenerUsuarioPorId', {'id': id});
+
     final database = await db();
 
-    final resultado = await database.query('user_app', where: 'id = ?', whereArgs: [id], limit: 1);
+    final resultado = await database.query(
+      'user_app',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
 
     if (resultado.isEmpty) {
       return null;
@@ -1054,6 +1143,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerUsuariosConRol() async {
+    if (usaBackend) return AppBackend.rows('obtenerUsuariosConRol');
+
     final database = await db();
 
     return await database.rawQuery("""
@@ -1112,6 +1203,17 @@ class SQLHelper {
 
     required int roleId,
   }) async {
+    if (usaBackend) {
+      return AppBackend.integer('actualizarUsuarioCompleto', {
+        'id': id,
+        'nombre': nombre,
+        'descripcion': descripcion,
+        'correo': correo,
+        'password': password,
+        'roleId': roleId,
+      });
+    }
+
     final database = await db();
 
     // Administrador no puede editarse desde
@@ -1130,7 +1232,12 @@ class SQLHelper {
       return await database.update(
         'user_app',
 
-        {'nombre': nombre, 'desc': descripcion, 'correo': correo, 'role_id': roleId},
+        {
+          'nombre': nombre,
+          'desc': descripcion,
+          'correo': correo,
+          'role_id': roleId,
+        },
 
         where: 'id = ?',
 
@@ -1143,7 +1250,13 @@ class SQLHelper {
     return await database.update(
       'user_app',
 
-      {'nombre': nombre, 'desc': descripcion, 'correo': correo, 'pass': nuevoHash, 'role_id': roleId},
+      {
+        'nombre': nombre,
+        'desc': descripcion,
+        'correo': correo,
+        'pass': nuevoHash,
+        'role_id': roleId,
+      },
 
       where: 'id = ?',
 
@@ -1158,6 +1271,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<int> eliminarUsuario(int id) async {
+    if (usaBackend) return AppBackend.integer('eliminarUsuario', {'id': id});
+
     final database = await db();
 
     if (_usuarioActualId == null) {
@@ -1178,6 +1293,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerRoles() async {
+    if (usaBackend) return AppBackend.rows('obtenerRoles');
+
     final database = await db();
 
     return await database.query('rol_permiso', orderBy: 'id ASC');
@@ -1190,6 +1307,10 @@ class SQLHelper {
   // =========================================================
 
   static Future<bool> existeCorreo(String correo) async {
+    if (usaBackend) {
+      return false; // Duplicate protection is enforced by server registration.
+    }
+
     final database = await db();
 
     final resultado = await database.query(
@@ -1213,7 +1334,17 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<bool> existeCorreoEnOtroUsuario({required String correo, required int usuarioId}) async {
+  static Future<bool> existeCorreoEnOtroUsuario({
+    required String correo,
+    required int usuarioId,
+  }) async {
+    if (usaBackend) {
+      return await AppBackend.rpc('existeCorreoEnOtroUsuario', {
+        'correo': correo,
+        'usuarioId': usuarioId,
+      }) as bool;
+    }
+
     final database = await db();
 
     final resultado = await database.query(
@@ -1237,8 +1368,26 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<Map<String, dynamic>?> iniciarSesion({required String correo, required String password}) async {
+  static Future<Map<String, dynamic>?> iniciarSesion({
+    required String correo,
+    required String password,
+  }) async {
+    if (usaBackend) {
+      cerrarSesion();
+      try {
+        return await AppBackend.request(
+          'auth/login',
+          public: true,
+          body: {'correo': correo, 'password': password},
+        );
+      } on AppBackendException catch (e) {
+        if (e.code == 'APP_INVALID_CREDENTIALS') return null;
+        rethrow;
+      }
+    }
+
     // La contraseña solo inicia el desafío; la sesión se activa al validar el código.
+    GestopagoService.cerrarSesion(revocar: true);
     _usuarioActualId = null;
     final database = await db();
 
@@ -1313,7 +1462,50 @@ class SQLHelper {
     };
   }
 
+  /// Solo se llama después de verificar el desafío de correo en el backend.
+  /// Los roles de la tienda siguen perteneciendo a la base local existente.
+  static Future<int?> confirmarInicioSesionServidor(
+    int usuarioId,
+    String correo,
+  ) async {
+    if (usaBackend) {
+      final version = GestopagoService.versionSesion;
+      if (!GestopagoService.sesionVerificada(usuarioId, correo)) return null;
+      final profile = await AppBackend.request('profile');
+      if (profile['id'] != usuarioId ||
+          profile['correo'] != correo.toLowerCase() ||
+          version != GestopagoService.versionSesion) {
+        return null;
+      }
+      _usuarioActualId = usuarioId;
+      return profile['role_id'] as int;
+    }
+
+    final version = GestopagoService.versionSesion;
+    if (!GestopagoService.sesionVerificada(usuarioId, correo)) return null;
+    final database = await db();
+    final rows = await database.query(
+      'user_app',
+      columns: ['role_id'],
+      where: 'id = ? AND lower(correo) = ?',
+      whereArgs: [usuarioId, correo.toLowerCase()],
+      limit: 1,
+    );
+    if (rows.isEmpty || version != GestopagoService.versionSesion) return null;
+    await borrarCodigoInicioSesion(usuarioId);
+    if (version != GestopagoService.versionSesion ||
+        !GestopagoService.sesionVerificada(usuarioId, correo)) {
+      return null;
+    }
+    _usuarioActualId = usuarioId;
+    return rows.first['role_id'] as int;
+  }
+
   static Future<String> crearCodigoInicioSesion(int usuarioId) async {
+    if (usaBackend) {
+      throw StateError('El c?digo se genera exclusivamente en el servidor');
+    }
+
     final codigo = Random.secure().nextInt(1000000).toString().padLeft(6, '0');
     final expiracion = DateTime.now().toUtc().add(const Duration(minutes: 5));
     final database = await db();
@@ -1331,6 +1523,8 @@ class SQLHelper {
   }
 
   static Future<void> borrarCodigoInicioSesion(int usuarioId) async {
+    if (usaBackend) return;
+
     final database = await db();
     await database.update(
       'user_app',
@@ -1341,7 +1535,12 @@ class SQLHelper {
   }
 
   /// Devuelve el rol solo cuando el código es válido y sigue vigente.
-  static Future<int?> verificarCodigoInicioSesion(int usuarioId, String codigo) async {
+  static Future<int?> verificarCodigoInicioSesion(
+    int usuarioId,
+    String codigo,
+  ) async {
+    if (usaBackend) throw StateError('Verifica el desaf?o del servidor');
+
     if (!RegExp(r'^\d{6}$').hasMatch(codigo)) return null;
     final database = await db();
     final roleId = await database.transaction<int?>((txn) async {
@@ -1355,7 +1554,9 @@ class SQLHelper {
       if (rows.isEmpty) return null;
       final row = rows.first;
       final guardado = row['codigo_verificacion'] as String?;
-      final expiracion = DateTime.tryParse(row['codigo_expiracion']?.toString() ?? '');
+      final expiracion = DateTime.tryParse(
+        row['codigo_expiracion']?.toString() ?? '',
+      );
       if (guardado == null || expiracion == null) return null;
       Future<void> borrar() => txn.update(
         'user_app',
@@ -1435,9 +1636,25 @@ class SQLHelper {
 
     String? imagen,
   }) async {
+    if (usaBackend) {
+      return AppBackend.integer('crearProducto', {
+        'nombre': nombre,
+        'descripcion': descripcion,
+        'precio': precio,
+        'stock': stock,
+        'imagen': imagen,
+      });
+    }
+
     final database = await db();
 
-    final datos = {'nombre': nombre, 'descripcion': descripcion, 'precio': precio, 'stock': stock, 'imagen': imagen};
+    final datos = {
+      'nombre': nombre,
+      'descripcion': descripcion,
+      'precio': precio,
+      'stock': stock,
+      'imagen': imagen,
+    };
 
     return await database.insert('producto', datos);
   }
@@ -1449,12 +1666,17 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerProductos() async {
+    if (usaBackend) return AppBackend.rows('obtenerProductos');
+
     final database = await db();
 
     return await database.query('producto', orderBy: 'id DESC');
   }
 
-  static Future<List<Map<String, dynamic>>> obtenerProductosMasVendidos() async {
+  static Future<List<Map<String, dynamic>>>
+  obtenerProductosMasVendidos() async {
+    if (usaBackend) return AppBackend.rows('obtenerProductosMasVendidos');
+
     final database = await db();
     return database.rawQuery('''
       SELECT producto.*, SUM(detalle_pedido.cantidad) AS unidades_vendidas
@@ -1473,9 +1695,16 @@ class SQLHelper {
   // =========================================================
 
   static Future<Map<String, dynamic>?> obtenerProductoPorId(int id) async {
+    if (usaBackend) return AppBackend.row('obtenerProductoPorId', {'id': id});
+
     final database = await db();
 
-    final resultado = await database.query('producto', where: 'id = ?', whereArgs: [id], limit: 1);
+    final resultado = await database.query(
+      'producto',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
 
     if (resultado.isEmpty) {
       return null;
@@ -1503,11 +1732,33 @@ class SQLHelper {
 
     String? imagen,
   }) async {
+    if (usaBackend) {
+      return AppBackend.integer('actualizarProducto', {
+        'id': id,
+        'nombre': nombre,
+        'descripcion': descripcion,
+        'precio': precio,
+        'stock': stock,
+        'imagen': imagen,
+      });
+    }
+
     final database = await db();
 
-    final datos = {'nombre': nombre, 'descripcion': descripcion, 'precio': precio, 'stock': stock, 'imagen': imagen};
+    final datos = {
+      'nombre': nombre,
+      'descripcion': descripcion,
+      'precio': precio,
+      'stock': stock,
+      'imagen': imagen,
+    };
 
-    return await database.update('producto', datos, where: 'id = ?', whereArgs: [id]);
+    return await database.update(
+      'producto',
+      datos,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   // =========================================================
@@ -1517,6 +1768,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<int> eliminarProducto(int id) async {
+    if (usaBackend) return AppBackend.integer('eliminarProducto', {'id': id});
+
     final database = await db();
 
     return await database.delete('producto', where: 'id = ?', whereArgs: [id]);
@@ -1542,7 +1795,17 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<void> agregarAlCarrito({required int productoId, required int cantidad}) async {
+  static Future<void> agregarAlCarrito({
+    required int productoId,
+    required int cantidad,
+  }) async {
+    if (usaBackend) {
+      return AppBackend.action('agregarAlCarrito', {
+        'productoId': productoId,
+        'cantidad': cantidad,
+      });
+    }
+
     if (_usuarioActualId == null) {
       throw Exception('No hay una sesión iniciada');
     }
@@ -1553,7 +1816,12 @@ class SQLHelper {
 
     final database = await db();
 
-    final productoResultado = await database.query('producto', where: 'id = ?', whereArgs: [productoId], limit: 1);
+    final productoResultado = await database.query(
+      'producto',
+      where: 'id = ?',
+      whereArgs: [productoId],
+      limit: 1,
+    );
 
     if (productoResultado.isEmpty) {
       throw Exception('El producto ya no existe');
@@ -1616,6 +1884,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerCarrito() async {
+    if (usaBackend) return AppBackend.rows('obtenerCarrito');
+
     if (_usuarioActualId == null) {
       return [];
     }
@@ -1699,7 +1969,17 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<void> actualizarCantidadCarrito({required int carritoId, required int nuevaCantidad}) async {
+  static Future<void> actualizarCantidadCarrito({
+    required int carritoId,
+    required int nuevaCantidad,
+  }) async {
+    if (usaBackend) {
+      return AppBackend.action('actualizarCantidadCarrito', {
+        'carritoId': carritoId,
+        'nuevaCantidad': nuevaCantidad,
+      });
+    }
+
     if (_usuarioActualId == null) {
       throw Exception('No hay una sesión iniciada');
     }
@@ -1779,6 +2059,12 @@ class SQLHelper {
   // =========================================================
 
   static Future<int> eliminarProductoDelCarrito(int carritoId) async {
+    if (usaBackend) {
+      return AppBackend.integer('eliminarProductoDelCarrito', {
+        'carritoId': carritoId,
+      });
+    }
+
     if (_usuarioActualId == null) {
       return 0;
     }
@@ -1801,13 +2087,19 @@ class SQLHelper {
   // =========================================================
 
   static Future<void> vaciarCarrito() async {
+    if (usaBackend) return AppBackend.action('vaciarCarrito');
+
     if (_usuarioActualId == null) {
       return;
     }
 
     final database = await db();
 
-    await database.delete('carrito', where: 'usuario_id = ?', whereArgs: [_usuarioActualId]);
+    await database.delete(
+      'carrito',
+      where: 'usuario_id = ?',
+      whereArgs: [_usuarioActualId],
+    );
   }
 
   // =========================================================
@@ -1843,23 +2135,42 @@ class SQLHelper {
   // =========================================================
 
   static String firmaCarrito(List<Map<String, dynamic>> items) {
-    final parts = items.map((item) =>
-      '${item['producto_id']}:${item['cantidad']}:${((item['precio'] as num).toDouble() * 100).round()}').toList()..sort();
+    final parts =
+        items
+            .map(
+              (item) =>
+                  '${item['producto_id']}:${item['cantidad']}:${((item['precio'] as num).toDouble() * 100).round()}',
+            )
+            .toList()
+          ..sort();
     return parts.join('|');
   }
 
   static int totalCarritoCentavos(List<Map<String, dynamic>> items) {
-    return items.fold<int>(0, (total, item) => total +
-        ((item['precio'] as num).toDouble() * 100).round() * (item['cantidad'] as int));
+    return items.fold<int>(
+      0,
+      (total, item) =>
+          total +
+          ((item['precio'] as num).toDouble() * 100).round() *
+              (item['cantidad'] as int),
+    );
   }
 
   static String montoPaypal(int centavos) =>
       '${centavos ~/ 100}.${(centavos % 100).toString().padLeft(2, '0')}';
 
   static Future<int?> pedidoPorOrdenPaypal(String orderId) async {
-    final rows = await (await db()).query('pedido', columns: ['id'],
+    if (usaBackend) {
+      return await AppBackend.rpc('pedidoPorOrdenPaypal', {'orderId': orderId})
+          as int?;
+    }
+
+    final rows = await (await db()).query(
+      'pedido',
+      columns: ['id'],
       where: 'usuario_id = ? AND paypal_order_id = ?',
-      whereArgs: [_usuarioActualId, orderId]);
+      whereArgs: [_usuarioActualId, orderId],
+    );
     return rows.isEmpty ? null : rows.first['id'] as int;
   }
 
@@ -1890,6 +2201,23 @@ class SQLHelper {
     String? ciudad,
     String? estado,
   }) async {
+    if (usaBackend) {
+      return AppBackend.integer('crearPedidoDesdeCarrito', {
+        'orderId': pagoPaypal.orderId,
+        'captureId': pagoPaypal.captureId,
+        'firmaCarritoEsperada': firmaCarritoEsperada,
+        'latitud': latitud,
+        'longitud': longitud,
+        'calle': calle,
+        'numeroExterior': numeroExterior,
+        'numeroInterior': numeroInterior,
+        'colonia': colonia,
+        'codigoPostal': codigoPostal,
+        'ciudad': ciudad,
+        'estado': estado,
+      });
+    }
+
     // =======================================================
 
     // VALIDAR SESIÓN
@@ -1900,18 +2228,28 @@ class SQLHelper {
       throw Exception('No hay una sesión iniciada');
     }
 
-    if (!latitud.isFinite || !longitud.isFinite ||
-        latitud < -90 || latitud > 90 || longitud < -180 || longitud > 180) {
-      throw Exception('No fue posible obtener una ubicación válida. Intenta nuevamente.');
+    if (!latitud.isFinite ||
+        !longitud.isFinite ||
+        latitud < -90 ||
+        latitud > 90 ||
+        longitud < -180 ||
+        longitud > 180) {
+      throw Exception(
+        'No fue posible obtener una ubicación válida. Intenta nuevamente.',
+      );
     }
     final database = await db();
 
     return await database.transaction((txn) async {
-      final existing = await txn.query('pedido',
+      final existing = await txn.query(
+        'pedido',
         where: 'paypal_order_id = ? OR paypal_capture_id = ?',
-        whereArgs: [pagoPaypal.orderId, pagoPaypal.captureId]);
+        whereArgs: [pagoPaypal.orderId, pagoPaypal.captureId],
+      );
       if (existing.isNotEmpty) {
-        if (existing.first['usuario_id'] != _usuarioActualId) throw Exception('Pago ya registrado');
+        if (existing.first['usuario_id'] != _usuarioActualId) {
+          throw Exception('Pago ya registrado');
+        }
         return existing.first['id'] as int;
       }
       // ===================================================
@@ -1983,7 +2321,9 @@ class SQLHelper {
 
         final double precio = (item['precio'] as num).toDouble();
 
-        if (!precio.isFinite || precio < 0) throw Exception('Precio inválido para $nombre');
+        if (!precio.isFinite || precio < 0) {
+          throw Exception('Precio inválido para $nombre');
+        }
 
         if (cantidad <= 0) {
           throw Exception('Cantidad inválida para $nombre');
@@ -2003,7 +2343,9 @@ class SQLHelper {
       if (pagoPaypal.amount != montoPaypal(totalCentavos) ||
           pagoPaypal.currency != PaypalService.currency ||
           firmaCarrito(carrito) != firmaCarritoEsperada) {
-        throw Exception('El carrito cambió después del pago. Conserva tu comprobante y contacta al administrador.');
+        throw Exception(
+          'El carrito cambió después del pago. Conserva tu comprobante y contacta al administrador.',
+        );
       }
 
       // ===================================================
@@ -2053,7 +2395,8 @@ class SQLHelper {
 
         final int cantidad = item['cantidad'] as int;
 
-        final double precio = ((item['precio'] as num).toDouble() * 100).round() / 100;
+        final double precio =
+            ((item['precio'] as num).toDouble() * 100).round() / 100;
 
         final double subtotal = (precio * 100).round() * cantidad / 100;
 
@@ -2133,7 +2476,11 @@ class SQLHelper {
 
       // ===================================================
 
-      await txn.delete('carrito', where: 'usuario_id = ?', whereArgs: [_usuarioActualId]);
+      await txn.delete(
+        'carrito',
+        where: 'usuario_id = ?',
+        whereArgs: [_usuarioActualId],
+      );
 
       // ===================================================
 
@@ -2152,13 +2499,20 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerPedidos() async {
+    if (usaBackend) return AppBackend.rows('obtenerPedidos');
+
     if (_usuarioActualId == null) {
       return [];
     }
 
     final database = await db();
 
-    return await database.query('pedido', where: 'usuario_id = ?', whereArgs: [_usuarioActualId], orderBy: 'id DESC');
+    return await database.query(
+      'pedido',
+      where: 'usuario_id = ?',
+      whereArgs: [_usuarioActualId],
+      orderBy: 'id DESC',
+    );
   }
 
   // =========================================================
@@ -2167,7 +2521,13 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<List<Map<String, dynamic>>> obtenerDetallePedido(int pedidoId) async {
+  static Future<List<Map<String, dynamic>>> obtenerDetallePedido(
+    int pedidoId,
+  ) async {
+    if (usaBackend) {
+      return AppBackend.rows('obtenerDetallePedido', {'pedidoId': pedidoId});
+    }
+
     if (_usuarioActualId == null) {
       return [];
     }
@@ -2258,6 +2618,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<List<Map<String, dynamic>>> obtenerTodosPedidosAdmin() async {
+    if (usaBackend) return AppBackend.rows('obtenerTodosPedidosAdmin');
+
     final database = await db();
 
     if (!await _esAdministradorActual(database)) {
@@ -2286,6 +2648,10 @@ class SQLHelper {
   }
 
   static Future<Map<String, dynamic>> obtenerResumenRendimientoAdmin() async {
+    if (usaBackend) {
+      return (await AppBackend.row('obtenerResumenRendimientoAdmin'))!;
+    }
+
     final database = await db();
     if (!await _esAdministradorActual(database)) {
       throw Exception('No tienes permisos de administrador');
@@ -2301,7 +2667,10 @@ class SQLHelper {
     return resumen.first;
   }
 
-  static Future<List<Map<String, dynamic>>> obtenerActividadRecienteAdmin() async {
+  static Future<List<Map<String, dynamic>>>
+  obtenerActividadRecienteAdmin() async {
+    if (usaBackend) return AppBackend.rows('obtenerActividadRecienteAdmin');
+
     final database = await db();
     if (!await _esAdministradorActual(database)) {
       throw Exception('No tienes permisos de administrador');
@@ -2318,14 +2687,27 @@ class SQLHelper {
   // OBTENER DETALLE DE CUALQUIER PEDIDO PARA ADMIN
   // =========================================================
 
-  static Future<List<Map<String, dynamic>>> obtenerDetallePedidoAdmin(int pedidoId) async {
+  static Future<List<Map<String, dynamic>>> obtenerDetallePedidoAdmin(
+    int pedidoId,
+  ) async {
+    if (usaBackend) {
+      return AppBackend.rows('obtenerDetallePedidoAdmin', {
+        'pedidoId': pedidoId,
+      });
+    }
+
     final database = await db();
 
     if (!await _esAdministradorActual(database)) {
       throw Exception('No tienes permisos de administrador');
     }
 
-    return await database.query('detalle_pedido', where: 'pedido_id = ?', whereArgs: [pedidoId], orderBy: 'id ASC');
+    return await database.query(
+      'detalle_pedido',
+      where: 'pedido_id = ?',
+      whereArgs: [pedidoId],
+      orderBy: 'id ASC',
+    );
   }
 
   // =========================================================
@@ -2336,7 +2718,17 @@ class SQLHelper {
   // - Atendido
   // =========================================================
 
-  static Future<int> actualizarEstadoPedidoAdmin({required int pedidoId, required String nuevoEstado}) async {
+  static Future<int> actualizarEstadoPedidoAdmin({
+    required int pedidoId,
+    required String nuevoEstado,
+  }) async {
+    if (usaBackend) {
+      return AppBackend.integer('actualizarEstadoPedidoAdmin', {
+        'pedidoId': pedidoId,
+        'nuevoEstado': nuevoEstado,
+      });
+    }
+
     final database = await db();
 
     if (!await _esAdministradorActual(database)) {
@@ -2349,7 +2741,12 @@ class SQLHelper {
       throw Exception('Estado de pedido no válido');
     }
 
-    final resultado = await database.update('pedido', {'estado': nuevoEstado}, where: 'id = ?', whereArgs: [pedidoId]);
+    final resultado = await database.update(
+      'pedido',
+      {'estado': nuevoEstado},
+      where: 'id = ?',
+      whereArgs: [pedidoId],
+    );
 
     if (resultado == 0) {
       throw Exception('No se encontró el pedido');
@@ -2371,6 +2768,8 @@ class SQLHelper {
   // =========================================================
 
   static Future<Map<String, dynamic>?> obtenerMiPerfil() async {
+    if (usaBackend) return AppBackend.request('profile');
+
     if (_usuarioActualId == null) {
       return null;
     }
@@ -2396,7 +2795,19 @@ class SQLHelper {
   // ACTUALIZAR MI PERFIL
   // =========================================================
 
-  static Future<int> actualizarMiPerfil({required String nombre, required String correo, String? descripcion}) async {
+  static Future<int> actualizarMiPerfil({
+    required String nombre,
+    required String correo,
+    String? descripcion,
+  }) async {
+    if (usaBackend) {
+      return AppBackend.integer('actualizarMiPerfil', {
+        'nombre': nombre,
+        'correo': correo,
+        'descripcion': descripcion,
+      });
+    }
+
     if (_usuarioActualId == null) {
       throw Exception('No hay una sesión iniciada');
     }
@@ -2409,7 +2820,8 @@ class SQLHelper {
       throw Exception('El nombre debe tener entre 3 y 30 caracteres');
     }
 
-    final correoValido = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(correoLimpio);
+    final correoValido = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+        .hasMatch(correoLimpio);
 
     if (!correoValido) {
       throw Exception('Ingresa un correo válido');
@@ -2438,7 +2850,11 @@ class SQLHelper {
 
     final resultado = await database.update(
       'user_app',
-      {'nombre': nombreLimpio, 'correo': correoLimpio, 'desc': descripcionLimpia.isEmpty ? null : descripcionLimpia},
+      {
+        'nombre': nombreLimpio,
+        'correo': correoLimpio,
+        'desc': descripcionLimpia.isEmpty ? null : descripcionLimpia,
+      },
       where: 'id = ?',
       whereArgs: [_usuarioActualId],
     );
@@ -2454,7 +2870,17 @@ class SQLHelper {
   // CAMBIAR CONTRASEÑA DEL USUARIO ACTUAL
   // =========================================================
 
-  static Future<int> cambiarMiPassword({required String passwordActual, required String nuevaPassword}) async {
+  static Future<int> cambiarMiPassword({
+    required String passwordActual,
+    required String nuevaPassword,
+  }) async {
+    if (usaBackend) {
+      return AppBackend.integer('cambiarMiPassword', {
+        'passwordActual': passwordActual,
+        'nuevaPassword': nuevaPassword,
+      });
+    }
+
     if (_usuarioActualId == null) {
       throw Exception('No hay una sesión iniciada');
     }
@@ -2525,10 +2951,19 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<Map<String, dynamic>?> obtenerUsuarioPorCorreo(String correo) async {
+  static Future<Map<String, dynamic>?> obtenerUsuarioPorCorreo(
+    String correo,
+  ) async {
+    if (usaBackend) throw StateError('La recuperaci?n se solicita al servidor');
+
     final database = await db();
 
-    final resultado = await database.query('user_app', where: 'correo = ?', whereArgs: [correo.trim()], limit: 1);
+    final resultado = await database.query(
+      'user_app',
+      where: 'correo = ?',
+      whereArgs: [correo.trim()],
+      limit: 1,
+    );
 
     if (resultado.isEmpty) {
       return null;
@@ -2543,12 +2978,24 @@ class SQLHelper {
 
   // =========================================================
 
-  static Future<int> actualizarPasswordPorCorreo({required String correo, required String nuevaPassword}) async {
+  static Future<int> actualizarPasswordPorCorreo({
+    required String correo,
+    required String nuevaPassword,
+  }) async {
+    if (usaBackend) {
+      throw StateError('El cambio requiere verificar el c?digo del servidor');
+    }
+
     final database = await db();
 
     final passwordHash = hashearPassword(nuevaPassword);
 
-    return await database.update('user_app', {'pass': passwordHash}, where: 'correo = ?', whereArgs: [correo.trim()]);
+    return await database.update(
+      'user_app',
+      {'pass': passwordHash},
+      where: 'correo = ?',
+      whereArgs: [correo.trim()],
+    );
   }
 
   // =========================================================
@@ -2561,7 +3008,10 @@ class SQLHelper {
     return BCrypt.hashpw(password, BCrypt.gensalt());
   }
 
-  static bool verificarPassword({required String password, required String hash}) {
+  static bool verificarPassword({
+    required String password,
+    required String hash,
+  }) {
     return BCrypt.checkpw(password, hash);
   }
 }

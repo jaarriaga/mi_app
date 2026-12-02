@@ -32,7 +32,9 @@ if (process.platform === 'win32' && !env.NODE_EXTRA_CA_CERTS) {
   }
 }
 
-const child = spawn(process.execPath, [fileURLToPath(new URL('./server.js', import.meta.url))], {
+// Both opt-in processes reuse the same Windows trust configuration. The default remains the web server.
+const entry = process.argv[2] === 'catalog-worker' ? './scripts/catalog_worker.js' : './server.js';
+const child = spawn(process.execPath, [fileURLToPath(new URL(entry, import.meta.url))], {
   env, windowsHide: true, stdio: 'inherit',
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

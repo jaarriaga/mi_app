@@ -1,4 +1,7 @@
+import '../widgets/responsive_body.dart';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:local_auth/local_auth.dart';
@@ -6,6 +9,8 @@ import 'package:local_auth/local_auth.dart';
 import '../mail_helper.dart';
 import '../sqlhelper.dart';
 import '../services/paypal_service.dart';
+import '../services/app_backend.dart';
+import '../widgets/server_purchase_confirmation.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
@@ -122,9 +127,11 @@ class _PagarFinalizarPageState extends State<PagarFinalizarPage> {
 
       Map<String, dynamic> datosDireccion = {};
       try {
-        final lugares = await Geocoding()
-            .placemarkFromCoordinates(lat, lon)
-            .timeout(const Duration(seconds: 8));
+        final lugares = kIsWeb
+            ? <Placemark>[]
+            : await Geocoding()
+                  .placemarkFromCoordinates(lat, lon)
+                  .timeout(const Duration(seconds: 8));
         if (lugares.isNotEmpty) {
           final lugar = lugares.first;
           datosDireccion = {
@@ -289,6 +296,11 @@ class _PagarFinalizarPageState extends State<PagarFinalizarPage> {
   }
 
   Future<bool> autenticarCompra() async {
+    if (SQLHelper.usaBackend) {
+      // Web has no local_auth plugin. Re-authenticate the password on Node and
+      // verify another email OTP; never silently bypass purchase confirmation.
+      return confirmServerPurchase(context);
+    }
     try {
       if (!await _autenticacion.isDeviceSupported()) {
         mostrarMensaje(
@@ -410,9 +422,7 @@ class _PagarFinalizarPageState extends State<PagarFinalizarPage> {
       final firma = SQLHelper.firmaCarrito(productosCompra);
       final checkout = await PaypalService.crearOrden(
         userId,
-        SQLHelper.montoPaypal(
-          SQLHelper.totalCarritoCentavos(productosCompra),
-        ),
+        SQLHelper.montoPaypal(SQLHelper.totalCarritoCentavos(productosCompra)),
         firma,
       );
       final pagoPaypal = await autorizarPaypal(checkout);
@@ -485,25 +495,31 @@ class _PagarFinalizarPageState extends State<PagarFinalizarPage> {
             // ===============================================
 
             if (correo.isNotEmpty) {
-              await MailHelper.enviarConfirmacionCompra(
-                destino: correo,
+              if (SQLHelper.usaBackend) {
+                await AppBackend.action('enviarCorreoPedido', {
+                  'pedidoId': pedidoId,
+                });
+              } else {
+                await MailHelper.enviarConfirmacionCompra(
+                  destino: correo,
 
-                nombreUsuario: nombre,
+                  nombreUsuario: nombre,
 
-                pedidoId: pedidoId,
+                  pedidoId: pedidoId,
 
-                productos: productosCompra,
+                  productos: productosCompra,
 
-                total: total,
+                  total: total,
 
-                direccion: direccion,
+                  direccion: direccion,
 
-                metodoPago: metodoPago,
+                  metodoPago: metodoPago,
 
-                estado: 'Pendiente',
-                paypalOrderId: pagoPaypal.orderId,
-                paypalCaptureId: pagoPaypal.captureId,
-              );
+                  estado: 'Pendiente',
+                  paypalOrderId: pagoPaypal.orderId,
+                  paypalCaptureId: pagoPaypal.captureId,
+                );
+              }
 
               correoEnviado = true;
             }
@@ -644,187 +660,194 @@ class _PagarFinalizarPageState extends State<PagarFinalizarPage> {
         // =====================================================
         // BODY
         // =====================================================
-        body: cargando
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+        body: ResponsiveBody(
+          maxWidth: 1200,
+          child: cargando
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
 
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
 
-                  children: [
-                    const Text(
-                      'Ubicación de entrega',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 15),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Row(
-                          children: [
-                            if (obteniendoUbicacion)
-                              const CircularProgressIndicator()
-                            else
-                              Icon(
-                                latitud != null && longitud != null
-                                    ? Icons.check_circle
-                                    : Icons.location_off,
-                              ),
-                            const SizedBox(width: 15),
-                            Expanded(
-                              child: Text(
-                                obteniendoUbicacion
-                                    ? 'Obteniendo ubicación...'
-                                    : latitud != null && longitud != null
-                                    ? 'Ubicación obtenida automáticamente'
-                                    : errorUbicacion ?? 'No fue posible obtener tu ubicación.',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (!obteniendoUbicacion &&
-                        (latitud == null || longitud == null))
-                      TextButton.icon(
-                        onPressed: obtenerUbicacion,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Reintentar obtener ubicación'),
-                      ),
-                    const SizedBox(height: 30),
-                    // =========================================
-                    // MÉTODO DE PAGO
-                    // =========================================
-                    const Text(
-                      'Método de pago',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    const Card(
-                      child: ListTile(
-                        leading: Icon(Icons.payment),
-                        title: Text(metodoPago),
-                      ),
-                    ),
-
-                    if (checkoutPendiente != null) ...[
+                    children: [
                       const Text(
-                        'Hay una operación PayPal pendiente. Reutiliza esa orden para evitar otro cobro.',
-                      ),
-                      TextButton(
-                        onPressed: procesando
-                            ? null
-                            : cancelarCheckoutPendiente,
-                        child: const Text(
-                          'Cancelar operación PayPal pendiente',
+                        'Ubicación de entrega',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
                         ),
+                      ),
+                      const SizedBox(height: 15),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            children: [
+                              if (obteniendoUbicacion)
+                                const CircularProgressIndicator()
+                              else
+                                Icon(
+                                  latitud != null && longitud != null
+                                      ? Icons.check_circle
+                                      : Icons.location_off,
+                                ),
+                              const SizedBox(width: 15),
+                              Expanded(
+                                child: Text(
+                                  obteniendoUbicacion
+                                      ? 'Obteniendo ubicación...'
+                                      : latitud != null && longitud != null
+                                      ? 'Ubicación obtenida automáticamente'
+                                      : errorUbicacion ?? 'No fue posible obtener tu ubicación.',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (!obteniendoUbicacion &&
+                          (latitud == null || longitud == null))
+                        TextButton.icon(
+                          onPressed: obtenerUbicacion,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Reintentar obtener ubicación'),
+                        ),
+                      const SizedBox(height: 30),
+                      // =========================================
+                      // MÉTODO DE PAGO
+                      // =========================================
+                      const Text(
+                        'Método de pago',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      const Card(
+                        child: ListTile(
+                          leading: Icon(Icons.payment),
+                          title: Text(metodoPago),
+                        ),
+                      ),
+
+                      if (checkoutPendiente != null) ...[
+                        const Text(
+                          'Hay una operación PayPal pendiente. Reutiliza esa orden para evitar otro cobro.',
+                        ),
+                        TextButton(
+                          onPressed: procesando
+                              ? null
+                              : cancelarCheckoutPendiente,
+                          child: const Text(
+                            'Cancelar operación PayPal pendiente',
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 30),
+
+                      // =========================================
+                      // RESUMEN
+                      // =========================================
+                      const Text(
+                        'Resumen',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+
+                                children: [
+                                  const Text('Productos'),
+                                  Text(
+                                    '\$${total.toStringAsFixed(2)} ${PaypalService.currency}',
+                                  ),
+                                ],
+                              ),
+
+                              const Divider(),
+
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+
+                                children: [
+                                  const Text(
+                                    'Total',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+
+                                  Text(
+                                    '\$${total.toStringAsFixed(2)} ${PaypalService.currency}',
+
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // =========================================
+                      // PAGAR
+                      // =========================================
+                      ElevatedButton.icon(
+                        onPressed:
+                            procesando ||
+                                obteniendoUbicacion ||
+                                latitud == null ||
+                                longitud == null
+                            ? null
+                            : pagarYFinalizar,
+
+                        icon: procesando
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.lock),
+
+                        label: Text(
+                          procesando ? 'Procesando...' : 'Pagar y finalizar',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Para confirmar la compra se solicitará la huella o el PIN del dispositivo.',
+                        textAlign: TextAlign.center,
                       ),
                     ],
-
-                    const SizedBox(height: 30),
-
-                    // =========================================
-                    // RESUMEN
-                    // =========================================
-                    const Text(
-                      'Resumen',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                              children: [
-                                const Text('Productos'),
-                                Text(
-                                  '\$${total.toStringAsFixed(2)} ${PaypalService.currency}',
-                                ),
-                              ],
-                            ),
-
-                            const Divider(),
-
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                              children: [
-                                const Text(
-                                  'Total',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-
-                                Text(
-                                  '\$${total.toStringAsFixed(2)} ${PaypalService.currency}',
-
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // =========================================
-                    // PAGAR
-                    // =========================================
-                    ElevatedButton.icon(
-                      onPressed:
-                          procesando ||
-                              obteniendoUbicacion ||
-                              latitud == null ||
-                              longitud == null
-                          ? null
-                          : pagarYFinalizar,
-
-                      icon: procesando
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.lock),
-
-                      label: Text(
-                        procesando ? 'Procesando...' : 'Pagar y finalizar',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Para confirmar la compra se solicitará la huella o el PIN del dispositivo.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

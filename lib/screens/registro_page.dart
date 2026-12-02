@@ -1,3 +1,5 @@
+import '../widgets/responsive_body.dart';
+
 import 'package:flutter/material.dart';
 
 import '../sqlhelper.dart';
@@ -85,7 +87,8 @@ class _RegistroPageState extends State<RegistroPage> {
   }
 
   void mostrarMensaje(String mensaje) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   @override
@@ -105,226 +108,244 @@ class _RegistroPageState extends State<RegistroPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Registro de usuario')),
 
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      body: ResponsiveBody(
+        maxWidth: 600,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
 
-        child: Form(
-          key: _formKey,
+          child: Form(
+            key: _formKey,
 
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ==========================================
-              // NOMBRE COMPLETO
-              // ==========================================
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ==========================================
+                // NOMBRE COMPLETO
+                // ==========================================
 
-              TextFormField(
-                controller: nombreController,
+                TextFormField(
+                  controller: nombreController,
 
-                textCapitalization: TextCapitalization.words,
+                  textCapitalization: TextCapitalization.words,
 
-                decoration: const InputDecoration(
-                  labelText: 'Nombre(s)',
-                  border: OutlineInputBorder(),
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre(s)',
+                    border: OutlineInputBorder(),
 
-                  errorStyle: TextStyle(color: Colors.red),
+                    errorStyle: TextStyle(color: Colors.red),
+                  ),
+
+                  validator: (value) {
+                    final nombre = value?.trim() ?? '';
+                    if (nombre.isEmpty) return 'Ingresa tu nombre';
+                    if (!tieneMasDeTresLetras(nombre)) {
+                      return 'El nombre debe tener más de 3 letras';
+                    }
+                    return null;
+                  },
                 ),
 
-                validator: (value) {
-                  final nombre = value?.trim() ?? '';
-                  if (nombre.isEmpty) return 'Ingresa tu nombre';
-                  if (!tieneMasDeTresLetras(nombre)) {
-                    return 'El nombre debe tener más de 3 letras';
-                  }
-                  return null;
-                },
-              ),
+                const SizedBox(height: 15),
 
-              const SizedBox(height: 15),
-
-              TextFormField(
-                controller: apellidoPaternoController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Apellido paterno',
-                  border: OutlineInputBorder(),
-                  errorStyle: TextStyle(color: Colors.red),
-                ),
-                validator: (value) {
-                  final apellido = value?.trim() ?? '';
-                  if (apellido.isEmpty) return 'Ingresa tu apellido paterno';
-                  if (!tieneMasDeTresLetras(apellido)) {
-                    return 'El apellido paterno debe tener más de 3 letras';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              TextFormField(
-                controller: apellidoMaternoController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Apellido materno',
-                  border: OutlineInputBorder(),
-                  errorStyle: TextStyle(color: Colors.red),
-                ),
-                validator: (value) {
-                  final apellido = value?.trim() ?? '';
-                  if (apellido.isEmpty) return 'Ingresa tu apellido materno';
-                  if (!tieneMasDeTresLetras(apellido)) {
-                    return 'El apellido materno debe tener más de 3 letras';
-                  }
-                  if (nombreCompleto.length > 30) {
-                    return 'El nombre completo no puede superar 30 caracteres';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              // ==========================================
-              // DESCRIPCIÓN
-              // ==========================================
-              TextFormField(
-                controller: descripcionController,
-
-                decoration: const InputDecoration(labelText: 'Descripción', border: OutlineInputBorder()),
-              ),
-
-              const SizedBox(height: 15),
-
-              // ==========================================
-              // CORREO
-              // ==========================================
-              TextFormField(
-                controller: correoController,
-
-                keyboardType: TextInputType.emailAddress,
-
-                decoration: const InputDecoration(
-                  labelText: 'Correo',
-                  border: OutlineInputBorder(),
-
-                  errorStyle: TextStyle(color: Colors.red),
+                TextFormField(
+                  controller: apellidoPaternoController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Apellido paterno',
+                    border: OutlineInputBorder(),
+                    errorStyle: TextStyle(color: Colors.red),
+                  ),
+                  validator: (value) {
+                    final apellido = value?.trim() ?? '';
+                    if (apellido.isEmpty) return 'Ingresa tu apellido paterno';
+                    if (!tieneMasDeTresLetras(apellido)) {
+                      return 'El apellido paterno debe tener más de 3 letras';
+                    }
+                    return null;
+                  },
                 ),
 
-                validator: (value) {
-                  final correo = value ?? '';
+                const SizedBox(height: 15),
 
-                  if (correo.trim().isEmpty) {
-                    return 'Correo inválido';
-                  }
+                TextFormField(
+                  controller: apellidoMaternoController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Apellido materno',
+                    border: OutlineInputBorder(),
+                    errorStyle: TextStyle(color: Colors.red),
+                  ),
+                  validator: (value) {
+                    final apellido = value?.trim() ?? '';
+                    if (apellido.isEmpty) return 'Ingresa tu apellido materno';
+                    if (!tieneMasDeTresLetras(apellido)) {
+                      return 'El apellido materno debe tener más de 3 letras';
+                    }
+                    if (nombreCompleto.length > 30) {
+                      return 'El nombre completo no puede superar 30 caracteres';
+                    }
+                    return null;
+                  },
+                ),
 
-                  if (RegExp(r'\s').hasMatch(correo)) {
-                    return 'El correo no puede contener espacios';
-                  }
+                const SizedBox(height: 15),
 
-                  // Debe contener @ y .
-                  if (!correo.contains('@') || !correo.contains('.')) {
-                    return 'Correo inválido';
-                  }
+                // ==========================================
+                // DESCRIPCIÓN
+                // ==========================================
+                TextFormField(
+                  controller: descripcionController,
 
-                  // Validación de estructura básica del correo
-                  final correoRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-
-                  if (!correoRegex.hasMatch(correo)) {
-                    return 'Correo inválido';
-                  }
-
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              // ==========================================
-              // CONTRASEÑA
-              // ==========================================
-              TextFormField(
-                controller: passwordController,
-
-                obscureText: ocultarPassword,
-
-                decoration: InputDecoration(
-                  labelText: 'Contraseña',
-                  border: const OutlineInputBorder(),
-
-                  errorStyle: const TextStyle(color: Colors.red),
-
-                  suffixIcon: IconButton(
-                    onPressed: () {
-                      setState(() {
-                        ocultarPassword = !ocultarPassword;
-                      });
-                    },
-
-                    icon: Icon(ocultarPassword ? Icons.visibility : Icons.visibility_off),
+                  decoration: const InputDecoration(
+                    labelText: 'Descripción',
+                    border: OutlineInputBorder(),
                   ),
                 ),
 
-                validator: (value) {
-                  final password = value ?? '';
+                const SizedBox(height: 15),
 
-                  if (password.isEmpty) {
-                    return 'Contraseña inválida';
-                  }
+                // ==========================================
+                // CORREO
+                // ==========================================
+                TextFormField(
+                  controller: correoController,
 
-                  // Mínimo 8 caracteres
-                  if (password.length < 8) {
-                    return 'Contraseña inválida';
-                  }
+                  keyboardType: TextInputType.emailAddress,
 
-                  // Debe tener al menos una mayúscula
-                  if (!RegExp(r'[A-Z]').hasMatch(password)) {
-                    return 'Contraseña inválida';
-                  }
+                  decoration: const InputDecoration(
+                    labelText: 'Correo',
+                    border: OutlineInputBorder(),
 
-                  // Debe tener al menos una minúscula
-                  if (!RegExp(r'[a-z]').hasMatch(password)) {
-                    return 'Contraseña inválida';
-                  }
+                    errorStyle: TextStyle(color: Colors.red),
+                  ),
 
-                  // Debe tener al menos un número
-                  if (!RegExp(r'[0-9]').hasMatch(password)) {
-                    return 'Contraseña inválida';
-                  }
+                  validator: (value) {
+                    final correo = value ?? '';
 
-                  return null;
-                },
-              ),
+                    if (correo.trim().isEmpty) {
+                      return 'Correo inválido';
+                    }
 
-              // ==========================================
-              // AVISO DE CONTRASEÑA
-              // SIEMPRE VISIBLE
-              // ==========================================
-              const SizedBox(height: 6),
+                    if (RegExp(r'\s').hasMatch(correo)) {
+                      return 'El correo no puede contener espacios';
+                    }
 
-              const Text(
-                'La contraseña debe tener mínimo 8 caracteres, '
-                'una letra mayúscula, una letra minúscula y un número.',
-                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 12),
-              ),
+                    // Debe contener @ y .
+                    if (!correo.contains('@') || !correo.contains('.')) {
+                      return 'Correo inválido';
+                    }
 
-              const SizedBox(height: 25),
+                    // Validación de estructura básica del correo
+                    final correoRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
 
-              // ==========================================
-              // BOTÓN REGISTRAR
-              // ==========================================
-              SizedBox(
-                width: double.infinity,
+                    if (!correoRegex.hasMatch(correo)) {
+                      return 'Correo inválido';
+                    }
 
-                child: ElevatedButton(
-                  onPressed: cargando ? null : registrarUsuario,
-
-                  child: cargando
-                      ? const SizedBox(width: 25, height: 25, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Registrar usuario'),
+                    return null;
+                  },
                 ),
-              ),
-            ],
+
+                const SizedBox(height: 15),
+
+                // ==========================================
+                // CONTRASEÑA
+                // ==========================================
+                TextFormField(
+                  controller: passwordController,
+
+                  obscureText: ocultarPassword,
+
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña',
+                    border: const OutlineInputBorder(),
+
+                    errorStyle: const TextStyle(color: Colors.red),
+
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() {
+                          ocultarPassword = !ocultarPassword;
+                        });
+                      },
+
+                      icon: Icon(
+                        ocultarPassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
+                      ),
+                    ),
+                  ),
+
+                  validator: (value) {
+                    final password = value ?? '';
+
+                    if (password.isEmpty) {
+                      return 'Contraseña inválida';
+                    }
+
+                    // Mínimo 8 caracteres
+                    if (password.length < 8) {
+                      return 'Contraseña inválida';
+                    }
+
+                    // Debe tener al menos una mayúscula
+                    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+                      return 'Contraseña inválida';
+                    }
+
+                    // Debe tener al menos una minúscula
+                    if (!RegExp(r'[a-z]').hasMatch(password)) {
+                      return 'Contraseña inválida';
+                    }
+
+                    // Debe tener al menos un número
+                    if (!RegExp(r'[0-9]').hasMatch(password)) {
+                      return 'Contraseña inválida';
+                    }
+
+                    return null;
+                  },
+                ),
+
+                // ==========================================
+                // AVISO DE CONTRASEÑA
+                // SIEMPRE VISIBLE
+                // ==========================================
+                const SizedBox(height: 6),
+
+                const Text(
+                  'La contraseña debe tener mínimo 8 caracteres, '
+                  'una letra mayúscula, una letra minúscula y un número.',
+                  style: TextStyle(
+                    color: Colors.amber,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+
+                const SizedBox(height: 25),
+
+                // ==========================================
+                // BOTÓN REGISTRAR
+                // ==========================================
+                SizedBox(
+                  width: double.infinity,
+
+                  child: ElevatedButton(
+                    onPressed: cargando ? null : registrarUsuario,
+
+                    child: cargando
+                        ? const SizedBox(
+                            width: 25,
+                            height: 25,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Registrar usuario'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

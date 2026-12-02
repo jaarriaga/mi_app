@@ -1,3 +1,5 @@
+import '../widgets/responsive_body.dart';
+
 import 'package:flutter/material.dart';
 
 import '../sqlhelper.dart';
@@ -88,18 +90,29 @@ class _PedidosPageState extends State<PedidosPage> {
                   children: [
                     Row(
                       children: [
-                        const Text('Estado: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Text(
+                          'Estado: ',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                         Chip(
                           label: Text(pedido['estado'].toString()),
                           side: BorderSide.none,
-                          backgroundColor: colorEstado(pedido['estado'].toString()).withValues(alpha: 0.18),
+                          backgroundColor: colorEstado(
+                            pedido['estado'].toString(),
+                          ).withValues(alpha: 0.18),
                         ),
                       ],
                     ),
                     Text(textoEstado(pedido['estado'].toString())),
 
                     const SizedBox(height: 20),
-                    const Text('Productos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Productos',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const Divider(),
 
                     if (detalle.isEmpty)
@@ -122,33 +135,71 @@ class _PedidosPageState extends State<PedidosPage> {
                       ),
 
                     const SizedBox(height: 15),
-                    const Text('Dirección de entrega', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Dirección de entrega',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const Divider(),
 
-                    if ((pedido['direccion_nombre_receptor']?.toString().trim().isNotEmpty ?? false))
-                      Text(pedido['direccion_nombre_receptor'].toString(),
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                    if ((pedido['direccion_telefono']?.toString().trim().isNotEmpty ?? false))
+                    if ((pedido['direccion_nombre_receptor']
+                            ?.toString()
+                            .trim()
+                            .isNotEmpty ??
+                        false))
+                      Text(
+                        pedido['direccion_nombre_receptor'].toString(),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    if ((pedido['direccion_telefono']
+                            ?.toString()
+                            .trim()
+                            .isNotEmpty ??
+                        false))
                       Text('Teléfono: ${pedido['direccion_telefono']}'),
                     const SizedBox(height: 6),
-                    Text([
-                      pedido['direccion_calle']?.toString().trim(),
-                      pedido['direccion_numero_exterior']?.toString().trim(),
-                    ].where((parte) => parte != null && parte.isNotEmpty).join(' ')),
-                    Text([
-                      pedido['direccion_colonia']?.toString().trim(),
-                      pedido['direccion_ciudad']?.toString().trim(),
-                      pedido['direccion_estado']?.toString().trim(),
-                    ].where((parte) => parte != null && parte.isNotEmpty).join(', ')),
-                    if ((pedido['direccion_codigo_postal']?.toString().trim().isNotEmpty ?? false))
+                    Text(
+                      [
+                            pedido['direccion_calle']?.toString().trim(),
+                            pedido['direccion_numero_exterior']
+                                ?.toString()
+                                .trim(),
+                          ]
+                          .where((parte) => parte != null && parte.isNotEmpty)
+                          .join(' '),
+                    ),
+                    Text(
+                      [
+                            pedido['direccion_colonia']?.toString().trim(),
+                            pedido['direccion_ciudad']?.toString().trim(),
+                            pedido['direccion_estado']?.toString().trim(),
+                          ]
+                          .where((parte) => parte != null && parte.isNotEmpty)
+                          .join(', '),
+                    ),
+                    if ((pedido['direccion_codigo_postal']
+                            ?.toString()
+                            .trim()
+                            .isNotEmpty ??
+                        false))
                       Text('CP ${pedido['direccion_codigo_postal']}'),
 
-                    if ((pedido['direccion_referencias']?.toString().trim().isNotEmpty ?? false)) ...[
+                    if ((pedido['direccion_referencias']
+                            ?.toString()
+                            .trim()
+                            .isNotEmpty ??
+                        false)) ...[
                       const SizedBox(height: 6),
                       Text('Referencias: ${pedido['direccion_referencias']}'),
                     ],
 
-                    if ((pedido['direccion_indicaciones']?.toString().trim().isNotEmpty ?? false)) ...[
+                    if ((pedido['direccion_indicaciones']
+                            ?.toString()
+                            .trim()
+                            .isNotEmpty ??
+                        false)) ...[
                       const SizedBox(height: 6),
                       Text('Indicaciones: ${pedido['direccion_indicaciones']}'),
                     ],
@@ -158,18 +209,31 @@ class _PedidosPageState extends State<PedidosPage> {
                       'Método de pago: '
                       '${pedido['metodo_pago']?.toString() ?? '-'}',
                     ),
-                    if (pedido['estado_pago'] != null) Text(pedido['estado_pago'] == 'COMPLETED' ? 'Estado del pago: Pagado' : 'Estado del pago: Pendiente'),
+                    if (pedido['estado_pago'] != null)
+                      Text(
+                        pedido['estado_pago'] == 'COMPLETED'
+                            ? 'Estado del pago: Pagado'
+                            : 'Estado del pago: Pendiente',
+                      ),
                     const SizedBox(height: 8),
                     Text(
                       'Total: '
                       '\$${(pedido['total'] as num).toDouble().toStringAsFixed(2)} MXN',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cerrar'))],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cerrar'),
+              ),
+            ],
           );
         },
       );
@@ -180,7 +244,8 @@ class _PedidosPageState extends State<PedidosPage> {
   }
 
   void mostrarMensaje(String mensaje) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   @override
@@ -188,65 +253,83 @@ class _PedidosPageState extends State<PedidosPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mis pedidos'),
-        actions: [IconButton(tooltip: 'Actualizar', onPressed: cargarPedidos, icon: const Icon(Icons.refresh))],
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar',
+            onPressed: cargarPedidos,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
-      body: cargando
-          ? const Center(child: CircularProgressIndicator())
-          : pedidos.isEmpty
-          ? RefreshIndicator(
-              onRefresh: cargarPedidos,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(height: 250),
-                  Icon(Icons.receipt_long, size: 70),
-                  SizedBox(height: 15),
-                  Center(
-                    child: Text(
-                      'Aún no has realizado pedidos',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      body: ResponsiveBody(
+        maxWidth: 1200,
+        child: cargando
+            ? const Center(child: CircularProgressIndicator())
+            : pedidos.isEmpty
+            ? RefreshIndicator(
+                onRefresh: cargarPedidos,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    SizedBox(height: 250),
+                    Icon(Icons.receipt_long, size: 70),
+                    SizedBox(height: 15),
+                    Center(
+                      child: Text(
+                        'Aún no has realizado pedidos',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: cargarPedidos,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: pedidos.length,
-                itemBuilder: (context, index) {
-                  final pedido = pedidos[index];
-                  final estado = pedido['estado'].toString();
+                  ],
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: cargarPedidos,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: pedidos.length,
+                  itemBuilder: (context, index) {
+                    final pedido = pedidos[index];
+                    final estado = pedido['estado'].toString();
 
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(12),
-                      leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
-                      title: Text('Pedido #${pedido['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 6),
-                          Chip(
-                            label: Text(estado),
-                            side: BorderSide.none,
-                            backgroundColor: colorEstado(estado).withValues(alpha: 0.18),
-                          ),
-                          Text(pedido['createdAT']?.toString() ?? ''),
-                        ],
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(12),
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.receipt_long),
+                        ),
+                        title: Text(
+                          'Pedido #${pedido['id']}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 6),
+                            Chip(
+                              label: Text(estado),
+                              side: BorderSide.none,
+                              backgroundColor: colorEstado(estado)
+                                  .withValues(alpha: 0.18),
+                            ),
+                            Text(pedido['createdAT']?.toString() ?? ''),
+                          ],
+                        ),
+                        trailing: Text(
+                          '\$${(pedido['total'] as num).toDouble().toStringAsFixed(2)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        onTap: () => mostrarDetalle(pedido),
                       ),
-                      trailing: Text(
-                        '\$${(pedido['total'] as num).toDouble().toStringAsFixed(2)}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      onTap: () => mostrarDetalle(pedido),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
+      ),
     );
   }
 }

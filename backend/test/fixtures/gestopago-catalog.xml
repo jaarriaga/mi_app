@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<RESPONSE>
+    <MENSAJE>
+        <CODIGO>01</CODIGO>
+        <TEXTO>Operacion realizada con exito</TEXTO>
+    </MENSAJE>
+    <PRODUCTOS>
+        <producto servicio='AGUAKAN (Cancun)' producto='Agua Cancun (Mun. de Benito Juarez y de Isla Mujeres)' idServicio='56' idProducto='185' idCatTipoServicio='15' tipoFront='2' hasDigitoVerificador='false' precio='10.0' showAyuda='false' tipoReferencia='c'>
+            <legend>
+                <![CDATA[Para dudas sobre el servicio, consulta al proveedor y guarda tu comprobante.]]>
+            </legend>
+        </producto>
+        <producto servicio='Aguas de Saltillo' producto='Aguas de Saltillo' idServicio='187' idProducto='656' idCatTipoServicio='15' tipoFront='2' hasDigitoVerificador='false' precio='10.0' showAyuda='false' tipoReferencia='c'>
+            <legend>
+                <![CDATA[Solicita soporte al proveedor si tienes dudas sobre tu referencia.]]>
+            </legend>
+        </producto>
+        <producto servicio='Amazon' producto='Amazon $100' idServicio='71' idProducto='200' idCatTipoServicio='10' tipoFront='1' hasDigitoVerificador='false' precio='100.0' showAyuda='false' tipoReferencia='a'>
+            <legend>
+                <![CDATA[Consulta amazon.com.mx para conocer cómo utilizar la tarjeta de prueba.]]>
+            </legend>
+        </producto>
+        <producto servicio='Zeta Gas' producto='Zeta Gas' idServicio='128' idProducto='5265' idCatTipoServicio='5' tipoFront='2' hasDigitoVerificador='false' precio='10.0' showAyuda='false' tipoReferencia='b'>
+            <legend>
+                <![CDATA[Revisa las indicaciones del proveedor antes de usar este servicio de prueba.]]>
+            </legend>
+        </producto>
+    </PRODUCTOS>
+</RESPONSE>

@@ -1,3 +1,5 @@
+import '../widgets/responsive_body.dart';
+
 import 'package:flutter/material.dart';
 
 import '../sqlhelper.dart';
@@ -5,6 +7,7 @@ import '../theme_controller.dart';
 import 'editar_usuario_page.dart';
 import 'login_page.dart';
 import 'pedidos_admin_page.dart';
+import 'pedidos_digitales_page.dart';
 import 'productos_admin_page.dart';
 import 'reporte_rendimiento_page.dart';
 
@@ -74,15 +77,24 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> abrirProductos() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (context) => const ProductosAdminPage()));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ProductosAdminPage()),
+    );
   }
 
   Future<void> abrirPedidos() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (context) => const PedidosAdminPage()));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const PedidosAdminPage()),
+    );
   }
 
   Future<void> abrirReporte() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (context) => const ReporteRendimientoPage()));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ReporteRendimientoPage()),
+    );
   }
 
   // =========================================================
@@ -99,7 +111,9 @@ class _AdminPageState extends State<AdminPage> {
 
     final actualizado = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (context) => EditarUsuarioPage(usuario: usuario)),
+      MaterialPageRoute(
+        builder: (context) => EditarUsuarioPage(usuario: usuario),
+      ),
     );
 
     if (!mounted) return;
@@ -131,11 +145,19 @@ class _AdminPageState extends State<AdminPage> {
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Confirmar eliminación'),
-          content: Text('¿Estás seguro de que deseas eliminar al usuario "$nombre"?'),
+          content: Text(
+            '¿Estás seguro de que deseas eliminar al usuario "$nombre"?',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.pop(dialogContext, true),
               icon: const Icon(Icons.delete),
               label: const Text('Eliminar'),
@@ -175,11 +197,16 @@ class _AdminPageState extends State<AdminPage> {
     SQLHelper.cerrarSesion();
     ThemeController.cerrarSesion();
 
-    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const LoginPage()), (route) => false);
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+      (route) => false,
+    );
   }
 
   void mostrarMensaje(String mensaje) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   // =========================================================
@@ -187,7 +214,7 @@ class _AdminPageState extends State<AdminPage> {
   // =========================================================
 
   Widget construirMenuAdministrador() {
-    return ListView(
+    return AdaptiveMenu(
       padding: const EdgeInsets.all(20),
       children: [
         const SizedBox(height: 10),
@@ -199,15 +226,28 @@ class _AdminPageState extends State<AdminPage> {
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        const Text('Selecciona lo que deseas administrar', textAlign: TextAlign.center, style: TextStyle(fontSize: 16)),
+        const Text(
+          'Selecciona lo que deseas administrar',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 16),
+        ),
         const SizedBox(height: 30),
 
         Card(
           elevation: 3,
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-            leading: const CircleAvatar(radius: 28, child: Icon(Icons.people, size: 30)),
-            title: const Text('Usuarios', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 15,
+            ),
+            leading: const CircleAvatar(
+              radius: 28,
+              child: Icon(Icons.people, size: 30),
+            ),
+            title: const Text(
+              'Usuarios',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             subtitle: const Padding(
               padding: EdgeInsets.only(top: 5),
               child: Text('Consultar, editar y eliminar usuarios registrados'),
@@ -222,9 +262,18 @@ class _AdminPageState extends State<AdminPage> {
         Card(
           elevation: 3,
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-            leading: const CircleAvatar(radius: 28, child: Icon(Icons.inventory_2, size: 30)),
-            title: const Text('Productos', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 15,
+            ),
+            leading: const CircleAvatar(
+              radius: 28,
+              child: Icon(Icons.inventory_2, size: 30),
+            ),
+            title: const Text(
+              'Productos',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             subtitle: const Padding(
               padding: EdgeInsets.only(top: 5),
               child: Text('Agregar, modificar y eliminar productos'),
@@ -239,9 +288,18 @@ class _AdminPageState extends State<AdminPage> {
         Card(
           elevation: 3,
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-            leading: const CircleAvatar(radius: 28, child: Icon(Icons.receipt_long, size: 30)),
-            title: const Text('Pedidos', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 15,
+            ),
+            leading: const CircleAvatar(
+              radius: 28,
+              child: Icon(Icons.receipt_long, size: 30),
+            ),
+            title: const Text(
+              'Pedidos',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             subtitle: const Padding(
               padding: EdgeInsets.only(top: 5),
               child: Text('Consultar pedidos y cambiar su estado'),
@@ -256,9 +314,18 @@ class _AdminPageState extends State<AdminPage> {
         Card(
           elevation: 3,
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-            leading: const CircleAvatar(radius: 28, child: Icon(Icons.bar_chart, size: 30)),
-            title: const Text('Reporte de rendimiento', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 15,
+            ),
+            leading: const CircleAvatar(
+              radius: 28,
+              child: Icon(Icons.bar_chart, size: 30),
+            ),
+            title: const Text(
+              'Reporte de rendimiento',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             subtitle: const Padding(
               padding: EdgeInsets.only(top: 5),
               child: Text('Consultar ventas, ingresos y actividad reciente'),
@@ -270,10 +337,28 @@ class _AdminPageState extends State<AdminPage> {
 
         const SizedBox(height: 35),
 
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.fact_check),
+            title: const Text('Incidencias de compras digitales'),
+            subtitle: const Text(
+              'Pagos confirmados y resultados Gestopago. Requiere acceso autorizado en el backend.',
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const PedidosDigitalesPage(revision: true),
+              ),
+            ),
+          ),
+        ),
+
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+            ),
             onPressed: cerrarSesion,
             icon: const Icon(Icons.logout),
             label: const Text('Cerrar sesión'),
@@ -312,7 +397,11 @@ class _AdminPageState extends State<AdminPage> {
             child: Padding(
               padding: const EdgeInsets.all(5),
               child: ListTile(
-                leading: CircleAvatar(child: Text(nombre.isNotEmpty ? nombre[0].toUpperCase() : '?')),
+                leading: CircleAvatar(
+                  child: Text(
+                    nombre.isNotEmpty ? nombre[0].toUpperCase() : '?',
+                  ),
+                ),
                 title: Text(nombre),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,7 +411,10 @@ class _AdminPageState extends State<AdminPage> {
                     if (esUsuarioActual)
                       const Padding(
                         padding: EdgeInsets.only(top: 3),
-                        child: Text('Cuenta actual - protegida', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text(
+                          'Cuenta actual - protegida',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                   ],
                 ),
@@ -330,22 +422,38 @@ class _AdminPageState extends State<AdminPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: esUsuarioActual ? 'No puedes editar tu cuenta' : 'Editar usuario',
+                      tooltip: esUsuarioActual
+                          ? 'No puedes editar tu cuenta'
+                          : 'Editar usuario',
                       style: IconButton.styleFrom(
-                        backgroundColor: esUsuarioActual ? Colors.grey.shade300 : Colors.orange,
-                        foregroundColor: esUsuarioActual ? Colors.grey.shade600 : Colors.white,
+                        backgroundColor: esUsuarioActual
+                            ? Colors.grey.shade300
+                            : Colors.orange,
+                        foregroundColor: esUsuarioActual
+                            ? Colors.grey.shade600
+                            : Colors.white,
                       ),
-                      onPressed: esUsuarioActual ? null : () => editarUsuario(usuario),
+                      onPressed: esUsuarioActual
+                          ? null
+                          : () => editarUsuario(usuario),
                       icon: const Icon(Icons.edit),
                     ),
                     const SizedBox(width: 5),
                     IconButton(
-                      tooltip: esUsuarioActual ? 'No puedes eliminar tu cuenta' : 'Eliminar usuario',
+                      tooltip: esUsuarioActual
+                          ? 'No puedes eliminar tu cuenta'
+                          : 'Eliminar usuario',
                       style: IconButton.styleFrom(
-                        backgroundColor: esUsuarioActual ? Colors.grey.shade300 : Colors.red,
-                        foregroundColor: esUsuarioActual ? Colors.grey.shade600 : Colors.white,
+                        backgroundColor: esUsuarioActual
+                            ? Colors.grey.shade300
+                            : Colors.red,
+                        foregroundColor: esUsuarioActual
+                            ? Colors.grey.shade600
+                            : Colors.white,
                       ),
-                      onPressed: esUsuarioActual ? null : () => confirmarEliminar(usuario),
+                      onPressed: esUsuarioActual
+                          ? null
+                          : () => confirmarEliminar(usuario),
                       icon: const Icon(Icons.delete),
                     ),
                   ],
@@ -366,17 +474,36 @@ class _AdminPageState extends State<AdminPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(mostrarCrudUsuarios ? 'Administrar usuarios' : 'Panel administrador'),
+        title: Text(
+          mostrarCrudUsuarios ? 'Administrar usuarios' : 'Panel administrador',
+        ),
         leading: mostrarCrudUsuarios
-            ? IconButton(tooltip: 'Regresar', icon: const Icon(Icons.arrow_back), onPressed: regresarAlMenu)
+            ? IconButton(
+                tooltip: 'Regresar',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: regresarAlMenu,
+              )
             : null,
         actions: [
           if (mostrarCrudUsuarios)
-            IconButton(tooltip: 'Actualizar usuarios', onPressed: cargarUsuarios, icon: const Icon(Icons.refresh)),
-          IconButton(tooltip: 'Cerrar sesión', onPressed: cerrarSesion, icon: const Icon(Icons.logout)),
+            IconButton(
+              tooltip: 'Actualizar usuarios',
+              onPressed: cargarUsuarios,
+              icon: const Icon(Icons.refresh),
+            ),
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            onPressed: cerrarSesion,
+            icon: const Icon(Icons.logout),
+          ),
         ],
       ),
-      body: mostrarCrudUsuarios ? construirCrudUsuarios() : construirMenuAdministrador(),
+      body: ResponsiveBody(
+        maxWidth: 1200,
+        child: mostrarCrudUsuarios
+            ? construirCrudUsuarios()
+            : construirMenuAdministrador(),
+      ),
     );
   }
 }

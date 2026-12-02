@@ -12,7 +12,7 @@ void main() {
   Logger.root.level = Level.ALL;
 
   Logger.root.onRecord.listen((record) {
-    print(
+    debugPrint(
       '${record.level.name}: '
       '${record.loggerName}: '
       '${record.message}',

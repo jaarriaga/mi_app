@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE SINTETICO. No es el XML de una transaccion real del usuario. -->
+<RESPONSE>
+  <NUM_AUTORIZACION>-1</NUM_AUTORIZACION>
+  <MENSAJE><CODIGO>04</CODIGO><TEXTO>Parametros invalidos - ejemplo sintetico</TEXTO></MENSAJE>
+</RESPONSE>

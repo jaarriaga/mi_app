@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "nombre": "Mouse Gamer RGB",
+    "descripcion": "Mouse óptico con iluminación RGB",
+    "precio": 450,
+    "stock": 15,
+    "imagen": "https://elecvapedog.com/wp-content/uploads/2023/08/35066266648606.jpg"
+  },
+  {
+    "id": 2,
+    "nombre": "Teclado Mecánico",
+    "descripcion": "Teclado mecánico con retroiluminación",
+    "precio": 850,
+    "stock": 10,
+    "imagen": "https://images.kabum.com.br/produtos/fotos/472045/teclado-mecanico-gamer-kbm-gaming-tg600-preto-60-e-abnt2-rgb-switch-gateron-brown-kgtg600ptma_1713282992_original.jpg"
+  },
+  {
+    "id": 3,
+    "nombre": "Audífonos Bluetooth",
+    "descripcion": "Audífonos inalámbricos con micrófono",
+    "precio": 699,
+    "stock": 19,
+    "imagen": "https://m.media-amazon.com/images/I/61Wcaid2vML._AC_.jpg"
+  },
+  {
+    "id": 4,
+    "nombre": "Memoria USB 64 GB",
+    "descripcion": "USB 3.0 de 64 GB",
+    "precio": 180,
+    "stock": 35,
+    "imagen": "https://cdn.shopify.com/s/files/1/0028/6284/1945/products/pendrive-kingston-dt100g3-64gb-usb-30-D_NQ_NP_787581-MLA32558732534_102019-F_1600x.jpg?v=1595963424"
+  },
+  {
+    "id": 5,
+    "nombre": "Disco SSD 1 TB",
+    "descripcion": "Unidad SSD de 1 TB",
+    "precio": 1599,
+    "stock": 7,
+    "imagen": "https://http2.mlstatic.com/D_NQ_NP_615922-MLA50219807767_062022-F.jpg"
+  },
+  {
+    "id": 6,
+    "nombre": "Bocina Bluetooth",
+    "descripcion": "Bocina portátil recargable",
+    "precio": 599,
+    "stock": 14,
+    "imagen": "https://p.globalsources.com/IMAGES/PDT/B1194411749/TWS-Bluetooth-speaker.jpg"
+  }
+]

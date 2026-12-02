@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE SINTETICO. No define el significado del codigo 03 ni reproduce una respuesta real. -->
+<RESPONSE>
+  <NUM_AUTORIZACION>-1</NUM_AUTORIZACION>
+  <MENSAJE><CODIGO>03</CODIGO><TEXTO>Texto sintetico para comprobar preservacion del codigo 03</TEXTO></MENSAJE>
+</RESPONSE>

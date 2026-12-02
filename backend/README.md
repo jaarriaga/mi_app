@@ -1,5 +1,10 @@
 # PayPal Sandbox para mi_app
 
+El módulo independiente de órdenes digitales y su simulación están en
+[COMPRAS_DIGITALES.md](COMPRAS_DIGITALES.md). El adaptador remoto restringido al caso
+autorizado se configura en [GESTOPAGO_DEMO.md](GESTOPAGO_DEMO.md): revisar el perfil
+separado y la migración antes de habilitar `demo`.
+
 Backend pequeño para Flutter móvil: Node.js 22.13 o posterior, Express, dotenv y `fetch` nativo. La moneda inicial está centralizada en `paypal.js` (`MXN`) y en `PaypalService.currency` en Flutter. No se usan SDKs PayPal de terceros ni CORS para el cliente móvil.
 
 ## Configurar credenciales e iniciar
@@ -148,3 +153,11 @@ Las pruebas usan respuestas simuladas; no reemplazan el pago real Sandbox con tu
 Verificado durante la implementación: `flutter pub get`, 13 pruebas Flutter, 12 pruebas Node, arranque real del backend y `/health`, y esquema/migración con un motor SQLite real (pedido anterior conservado y duplicados rechazados). Los seis archivos Dart de la integración pasan el analizador sin avisos. El análisis general muestra siete avisos informativos previos en correo, main, edición de usuarios y administración de productos.
 
 La compilación Android debug también completó correctamente: `build/app/outputs/flutter-apk/app-debug.apk`. Hubo errores transitorios de certificados/red al descargar dependencias; la ejecución final utilizó un almacén temporal con certificados públicos de Java y Windows, sin desactivar TLS ni la validación de nombres y sin cambiar la configuración global de Java. No se instaló el APK ni se modificaron los datos del emulador. Sigue pendiente el pago real Sandbox con tus credenciales.
+La actualización remota del catálogo está separada del servidor web y deshabilitada
+por defecto. `GET /services/catalog` y las compras solo leen SQLite. Para revisar la
+importación sin red, ejecuta `npm run catalog:status`. Ver [CATALOGO.md](CATALOGO.md)
+antes de habilitar el actualizador diario.
+
+Para diagnosticar la configuración DEMO sin red, secretos en pantalla ni cambios de
+datos: `npm run gestopago:check`. Instrucciones con clics y comandos:
+[GESTOPAGO_PASOS.md](GESTOPAGO_PASOS.md).

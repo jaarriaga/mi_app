@@ -3,7 +3,21 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=22.13" },
-  "scripts": { "start": "node start.js", "test": "node --test" },
-  "dependencies": { "dotenv": "^16.4.7", "express": "^4.21.2" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node start.js",
+    "test": "node --import ./testing/block_provider_network.js --test",
+    "services:access": "node scripts/services_access.js",
+    "catalog:status": "node scripts/catalog_status.js",
+    "gestopago:check": "node scripts/gestopago_check.js",
+    "catalog:worker": "node start.js catalog-worker"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "fast-xml-parser": "^5.11.2",
+    "nodemailer": "^10.1.0"
+  }
 }

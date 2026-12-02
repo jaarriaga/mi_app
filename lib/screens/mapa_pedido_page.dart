@@ -29,7 +29,8 @@ class MapaPedidoPage extends StatelessWidget {
                   options: MapOptions(initialCenter: punto, initialZoom: 17),
                   children: [
                     TileLayer(
-                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.example.mi_app',
                     ),
                     MarkerLayer(
@@ -38,7 +39,11 @@ class MapaPedidoPage extends StatelessWidget {
                           point: punto,
                           width: 50,
                           height: 50,
-                          child: const Icon(Icons.location_pin, size: 50, color: Colors.red),
+                          child: const Icon(
+                            Icons.location_pin,
+                            size: 50,
+                            color: Colors.red,
+                          ),
                         ),
                       ],
                     ),
@@ -51,7 +56,10 @@ class MapaPedidoPage extends StatelessWidget {
                     color: Colors.white,
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                      child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 11)),
+                      child: Text(
+                        '© OpenStreetMap contributors',
+                        style: TextStyle(fontSize: 11),
+                      ),
                     ),
                   ),
                 ),

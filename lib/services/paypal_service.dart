@@ -4,6 +4,9 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backend_config.dart';
+import 'app_backend.dart';
+
 class PaypalException implements Exception {
   final String code;
   const PaypalException(this.code);
@@ -25,9 +28,11 @@ class PaypalPayment {
 
 class PaypalService {
   static const currency = 'MXN';
-  static const baseUrl = String.fromEnvironment(
-    'PAYPAL_BACKEND_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+  static String get baseUrl => BackendConfig.resolve(
+    const String.fromEnvironment(
+      'PAYPAL_BACKEND_URL',
+      defaultValue: String.fromEnvironment('APP_BACKEND_URL'),
+    ),
   );
   static Future<void> _save(int userId, Map<String, dynamic> checkout) async {
     if (!await (await SharedPreferences.getInstance()).setString(
@@ -68,6 +73,8 @@ class PaypalService {
             headers: {
               'Content-Type': 'application/json',
               'X-Checkout-Token': checkout['token'] as String,
+              if (BackendConfig.useServerStorage && AppBackend.token != null)
+                'Authorization': 'Bearer ${AppBackend.token}',
             },
             body: jsonEncode({...body, 'checkoutId': checkout['checkoutId']}),
           )

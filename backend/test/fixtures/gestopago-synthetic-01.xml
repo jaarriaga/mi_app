@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FIXTURE SINTETICO. No corresponde a una operacion recibida de Gestopago. -->
+<RESPONSE>
+  <ID_TX>TESTTX0001</ID_TX>
+  <NUM_AUTORIZACION>TESTAUTH0001</NUM_AUTORIZACION>
+  <MONTO>10.00</MONTO>
+  <MENSAJE><CODIGO>01</CODIGO><TEXTO>Respuesta sintetica de prueba 01</TEXTO></MENSAJE>
+</RESPONSE>

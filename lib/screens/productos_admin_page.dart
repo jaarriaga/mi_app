@@ -1,4 +1,7 @@
+import '../widgets/responsive_body.dart';
+
 import 'package:flutter/material.dart';
+
 import '../product_share_helper.dart';
 
 import '../sqlhelper.dart';
@@ -58,7 +61,8 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
   void mostrarMensaje(String mensaje) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   // =========================================================
@@ -71,15 +75,25 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
     // CONTROLADORES
     // =======================================================
 
-    final nombreController = TextEditingController(text: producto?['nombre'] ?? '');
+    final nombreController = TextEditingController(
+      text: producto?['nombre'] ?? '',
+    );
 
-    final descripcionController = TextEditingController(text: producto?['descripcion'] ?? '');
+    final descripcionController = TextEditingController(
+      text: producto?['descripcion'] ?? '',
+    );
 
-    final precioController = TextEditingController(text: producto?['precio']?.toString() ?? '');
+    final precioController = TextEditingController(
+      text: producto?['precio']?.toString() ?? '',
+    );
 
-    final stockController = TextEditingController(text: producto?['stock']?.toString() ?? '');
+    final stockController = TextEditingController(
+      text: producto?['stock']?.toString() ?? '',
+    );
 
-    final imagenController = TextEditingController(text: producto?['imagen'] ?? '');
+    final imagenController = TextEditingController(
+      text: producto?['imagen'] ?? '',
+    );
 
     final bool esEdicion = producto != null;
 
@@ -110,7 +124,10 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
                 TextField(
                   controller: nombreController,
 
-                  decoration: const InputDecoration(labelText: 'Nombre del producto', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del producto',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
 
                 const SizedBox(height: 15),
@@ -123,7 +140,10 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
 
                   maxLines: 3,
 
-                  decoration: const InputDecoration(labelText: 'Descripción', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Descripción',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
 
                 const SizedBox(height: 15),
@@ -134,7 +154,9 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
                 TextField(
                   controller: precioController,
 
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
 
                   decoration: const InputDecoration(
                     labelText: 'Precio',
@@ -155,7 +177,10 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
 
                   keyboardType: TextInputType.number,
 
-                  decoration: const InputDecoration(labelText: 'Stock', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Stock',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
 
                 const SizedBox(height: 15),
@@ -284,6 +309,7 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
                   // CERRAR DIÁLOGO
                   // =========================================
 
+                  if (!dialogContext.mounted) return;
                   Navigator.pop(dialogContext);
 
                   // =========================================
@@ -298,7 +324,11 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
                   // MENSAJE
                   // =========================================
 
-                  mostrarMensaje(esEdicion ? 'Producto actualizado correctamente' : 'Producto agregado correctamente');
+                  mostrarMensaje(
+                    esEdicion
+                        ? 'Producto actualizado correctamente'
+                        : 'Producto agregado correctamente',
+                  );
                 } catch (e) {
                   if (!mounted) return;
 
@@ -370,7 +400,10 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
             // ELIMINAR
             // ===============================================
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
 
               onPressed: () {
                 Navigator.pop(dialogContext, true);
@@ -439,7 +472,11 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
           // ACTUALIZAR
           // ===============================================
 
-          IconButton(tooltip: 'Actualizar productos', onPressed: cargarProductos, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Actualizar productos',
+            onPressed: cargarProductos,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
 
@@ -459,211 +496,240 @@ class _ProductosAdminPageState extends State<ProductosAdminPage> {
       // =====================================================
       // CUERPO
       // =====================================================
-      body: cargando
-          // =================================================
-          // CARGANDO
-          // =================================================
-          ? const Center(child: CircularProgressIndicator())
-          // =================================================
-          // SIN PRODUCTOS
-          // =================================================
-          : productos.isEmpty
-          ? RefreshIndicator(
-              onRefresh: cargarProductos,
+      body: ResponsiveBody(
+        maxWidth: 1200,
+        child: cargando
+            // =================================================
+            // CARGANDO
+            // =================================================
+            ? const Center(child: CircularProgressIndicator())
+            // =================================================
+            // SIN PRODUCTOS
+            // =================================================
+            : productos.isEmpty
+            ? RefreshIndicator(
+                onRefresh: cargarProductos,
 
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
 
-                children: const [
-                  SizedBox(height: 250),
+                  children: const [
+                    SizedBox(height: 250),
 
-                  Center(child: Text('No hay productos registrados.')),
-                ],
-              ),
-            )
-          // =============================================
-          // LISTA DE PRODUCTOS
-          // =============================================
-          : RefreshIndicator(
-              onRefresh: cargarProductos,
+                    Center(child: Text('No hay productos registrados.')),
+                  ],
+                ),
+              )
+            // =============================================
+            // LISTA DE PRODUCTOS
+            // =============================================
+            : RefreshIndicator(
+                onRefresh: cargarProductos,
 
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
 
-                itemCount: productos.length,
+                  itemCount: productos.length,
 
-                itemBuilder: (context, index) {
-                  final producto = productos[index];
+                  itemBuilder: (context, index) {
+                    final producto = productos[index];
 
-                  final String nombre = producto['nombre']?.toString() ?? '';
+                    final String nombre = producto['nombre']?.toString() ?? '';
 
-                  final String descripcion = producto['descripcion']?.toString() ?? '';
+                    final String descripcion =
+                        producto['descripcion']?.toString() ?? '';
 
-                  final String imagen = producto['imagen']?.toString() ?? '';
+                    final String imagen = producto['imagen']?.toString() ?? '';
 
-                  final dynamic precio = producto['precio'];
+                    final dynamic precio = producto['precio'];
 
-                  final dynamic stock = producto['stock'];
+                    final dynamic stock = producto['stock'];
 
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
 
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
 
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
 
-                        children: [
-                          // ===========================
-                          // IMAGEN
-                          // ===========================
+                          children: [
+                            // ===========================
+                            // IMAGEN
+                            // ===========================
 
-                          Container(
-                            width: 80,
+                            Container(
+                              width: 80,
 
-                            height: 80,
+                              height: 80,
 
-                            decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(10)),
+                              decoration: BoxDecoration(
+                                color: Colors.grey[200],
+                                borderRadius: BorderRadius.circular(10),
+                              ),
 
-                            child: imagen.isEmpty
-                                // =================
-                                // SIN IMAGEN
-                                // =================
-                                ? const Icon(Icons.inventory_2, size: 40)
-                                // =================
-                                // CON IMAGEN
-                                // =================
-                                : ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
+                              child: imagen.isEmpty
+                                  // =================
+                                  // SIN IMAGEN
+                                  // =================
+                                  ? const Icon(Icons.inventory_2, size: 40)
+                                  // =================
+                                  // CON IMAGEN
+                                  // =================
+                                  : ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
 
-                                    child: Image.network(
-                                      imagen,
+                                      child: Image.network(
+                                        imagen,
+                                        webHtmlElementStrategy:
+                                            WebHtmlElementStrategy.fallback,
 
-                                      width: 80,
+                                        width: 80,
 
-                                      height: 80,
+                                        height: 80,
 
-                                      fit: BoxFit.cover,
+                                        fit: BoxFit.cover,
 
-                                      errorBuilder: (context, error, stackTrace) {
-                                        return const Icon(Icons.broken_image, size: 40, color: Colors.red);
-                                      },
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                              return const Icon(
+                                                Icons.broken_image,
+                                                size: 40,
+                                                color: Colors.red,
+                                              );
+                                            },
+                                      ),
+                                    ),
+                            ),
+
+                            const SizedBox(width: 15),
+
+                            // ===========================
+                            // DATOS DEL PRODUCTO
+                            // ===========================
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+
+                                children: [
+                                  // =====================
+                                  // NOMBRE
+                                  // =====================
+
+                                  Text(
+                                    nombre,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                          ),
 
-                          const SizedBox(width: 15),
+                                  // =====================
+                                  // DESCRIPCIÓN
+                                  // =====================
+                                  if (descripcion.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 5),
+                                      child: Text(descripcion),
+                                    ),
 
-                          // ===========================
-                          // DATOS DEL PRODUCTO
-                          // ===========================
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                                  const SizedBox(height: 8),
+
+                                  // =====================
+                                  // PRECIO
+                                  // =====================
+                                  Text(
+                                    '\$$precio MXN',
+
+                                    style: const TextStyle(
+                                      fontSize: 16,
+
+                                      fontWeight: FontWeight.bold,
+
+                                      color: Colors.green,
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 4),
+
+                                  // =====================
+                                  // STOCK
+                                  // =====================
+                                  Text('Stock: $stock'),
+                                ],
+                              ),
+                            ),
+
+                            // ===========================
+                            // BOTONES
+                            // ===========================
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
 
                               children: [
-                                // =====================
-                                // NOMBRE
-                                // =====================
-
-                                Text(nombre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-
-                                // =====================
-                                // DESCRIPCIÓN
-                                // =====================
-                                if (descripcion.isNotEmpty)
-                                  Padding(padding: const EdgeInsets.only(top: 5), child: Text(descripcion)),
-
-                                const SizedBox(height: 8),
-
-                                // =====================
-                                // PRECIO
-                                // =====================
-                                Text(
-                                  '\$$precio MXN',
-
-                                  style: const TextStyle(
-                                    fontSize: 16,
-
-                                    fontWeight: FontWeight.bold,
-
-                                    color: Colors.green,
+                                Builder(
+                                  builder: (buttonContext) => IconButton(
+                                    tooltip: 'Compartir producto',
+                                    icon: const Icon(Icons.share_outlined),
+                                    onPressed: () =>
+                                        ProductShareHelper.compartir(
+                                          buttonContext,
+                                          producto,
+                                        ),
                                   ),
                                 ),
 
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 5),
 
-                                // =====================
-                                // STOCK
-                                // =====================
-                                Text('Stock: $stock'),
+                                // =======================
+                                // EDITAR
+                                // =======================
+                                IconButton(
+                                  tooltip: 'Editar producto',
+
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.orange,
+
+                                    foregroundColor: Colors.white,
+                                  ),
+
+                                  icon: const Icon(Icons.edit),
+
+                                  onPressed: () {
+                                    mostrarFormulario(producto: producto);
+                                  },
+                                ),
+
+                                const SizedBox(height: 5),
+
+                                // =======================
+                                // ELIMINAR
+                                // =======================
+                                IconButton(
+                                  tooltip: 'Eliminar producto',
+
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.red,
+                                    foregroundColor: Colors.white,
+                                  ),
+
+                                  icon: const Icon(Icons.delete),
+
+                                  onPressed: () {
+                                    confirmarEliminar(producto);
+                                  },
+                                ),
                               ],
                             ),
-                          ),
-
-                          // ===========================
-                          // BOTONES
-                          // ===========================
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-
-                            children: [
-                              Builder(
-                                builder: (buttonContext) => IconButton(
-                                  tooltip: 'Compartir producto',
-                                  icon: const Icon(Icons.share_outlined),
-                                  onPressed: () => ProductShareHelper.compartir(buttonContext, producto),
-                                ),
-                              ),
-
-                              const SizedBox(height: 5),
-
-                              // =======================
-                              // EDITAR
-                              // =======================
-
-                              IconButton(
-                                tooltip: 'Editar producto',
-
-                                style: IconButton.styleFrom(
-                                  backgroundColor: Colors.orange,
-
-                                  foregroundColor: Colors.white,
-                                ),
-
-                                icon: const Icon(Icons.edit),
-
-                                onPressed: () {
-                                  mostrarFormulario(producto: producto);
-                                },
-                              ),
-
-                              const SizedBox(height: 5),
-
-                              // =======================
-                              // ELIMINAR
-                              // =======================
-                              IconButton(
-                                tooltip: 'Eliminar producto',
-
-                                style: IconButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-
-                                icon: const Icon(Icons.delete),
-
-                                onPressed: () {
-                                  confirmarEliminar(producto);
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
+      ),
     );
   }
 }
