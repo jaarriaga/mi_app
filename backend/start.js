@@ -33,7 +33,8 @@ if (process.platform === 'win32' && !env.NODE_EXTRA_CA_CERTS) {
 }
 
 // Both opt-in processes reuse the same Windows trust configuration. The default remains the web server.
-const entry = process.argv[2] === 'catalog-worker' ? './scripts/catalog_worker.js' : './server.js';
+const entry = process.argv[2] === 'catalog-worker' ? './scripts/catalog_worker.js'
+  : process.argv[2] === 'neon-check' ? './scripts/neon_check.js' : './server.js';
 const child = spawn(process.execPath, [fileURLToPath(new URL(entry, import.meta.url))], {
   env, windowsHide: true, stdio: 'inherit',
 });

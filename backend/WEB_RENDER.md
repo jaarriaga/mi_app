@@ -187,7 +187,14 @@ no conserva usuarios ni pedidos: Render pierde las escrituras locales al reinici
 Para una publicación gratuita persistente se propone Render Free para Node/Web y
 una base externa gratuita, por ejemplo Neon Free (PostgreSQL). Esto requiere una
 adaptación real del backend: el código actual usa SQLite síncrono, no consume
-`DATABASE_URL` y no puede conectarse a PostgreSQL solo añadiendo esa variable.
+`DATABASE_URL` para las compras y no puede migrarse a PostgreSQL solo añadiendo esa variable.
+
+Se preparó `npm run db:check` en `backend`: lee `DATABASE_URL` desde `backend/.env`,
+valida el host Neon y el certificado TLS, y ejecuta exclusivamente `SELECT 1` dentro
+de una transacción de solo lectura. No inicia el servidor, no crea tablas ni migra
+los usuarios o pedidos. Sus errores no imprimen la cadena ni la contraseña.
+Una respuesta `{"ok":true,"provider":"neon","readOnly":true}` comprueba únicamente
+la conexión; todavía no significa que la aplicación guarde las compras en Neon.
 
 Antes de preparar el Blueprint gratuito deben resolverse todos estos almacenes:
 

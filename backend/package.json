@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node start.js",
     "test": "node --import ./testing/block_provider_network.js --test",
+    "db:check": "node start.js neon-check",
     "services:access": "node scripts/services_access.js",
     "catalog:status": "node scripts/catalog_status.js",
     "gestopago:check": "node scripts/gestopago_check.js",
@@ -18,6 +19,7 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "fast-xml-parser": "^5.11.2",
-    "nodemailer": "^10.1.0"
+    "nodemailer": "^10.1.0",
+    "pg": "^8.23.1"
   }
 }
