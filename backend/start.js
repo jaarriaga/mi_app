@@ -34,8 +34,11 @@ if (process.platform === 'win32' && !env.NODE_EXTRA_CA_CERTS) {
 
 // Both opt-in processes reuse the same Windows trust configuration. The default remains the web server.
 const entry = process.argv[2] === 'catalog-worker' ? './scripts/catalog_worker.js'
-  : process.argv[2] === 'neon-check' ? './scripts/neon_check.js' : './server.js';
-const child = spawn(process.execPath, [fileURLToPath(new URL(entry, import.meta.url))], {
+  : process.argv[2] === 'neon-check' ? './scripts/neon_check.js'
+  : process.argv[2] === 'postgres-live-check' ? './testing/postgres_live_check.js'
+  : process.argv[2] === 'catalog-status' ? './scripts/catalog_status.js'
+  : process.argv[2] === 'postgres-import' ? './scripts/postgres_import.js' : './server.js';
+const child = spawn(process.execPath, [fileURLToPath(new URL(entry, import.meta.url)),...process.argv.slice(3)], {
   env, windowsHide: true, stdio: 'inherit',
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

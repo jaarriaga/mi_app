@@ -11,12 +11,12 @@ export function createCommerceRouter({ service, sessions, now=Date.now }) {
     limits.set(key,b);next();
   });
   const route=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
-  router.post('/auth/register',route(async(req,res)=>res.status(201).json({id:service.register(req.body)})));
+  router.post('/auth/register',route(async(req,res)=>res.status(201).json({id:await service.register(req.body)})));
   router.post('/auth/login',route(async(req,res)=>res.json(await service.login(req.body,req.ip))));
   router.post('/auth/recovery',route(async(req,res)=>res.json(await service.recover(req.body))));
-  router.post('/auth/reset',route(async(req,res)=>res.json(service.reset(req.body))));
-  router.use((req,_res,next)=>{
-    try{req.appUser=sessions.authorizeApp((req.get('Authorization')||'').replace(/^Bearer /,''));service.account(req.appUser);next();}catch(e){next(e);}
+  router.post('/auth/reset',route(async(req,res)=>res.json(await service.reset(req.body))));
+  router.use(async(req,_res,next)=>{
+    try{req.appUser=await sessions.authorizeApp((req.get('Authorization')||'').replace(/^Bearer /,''));await service.account(req.appUser);next();}catch(e){next(e);}
   });
   router.get('/profile',route(async(req,res)=>res.json(await service.rpc(req.appUser,'obtenerMiPerfil'))));
   router.post('/rpc/:operation',route(async(req,res)=>res.json({result:await service.rpc(req.appUser,req.params.operation,req.body)})));

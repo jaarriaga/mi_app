@@ -8,6 +8,7 @@ import { createAppMailer } from './app_mail.js';
 // Reutilizar la configuración local existente sin copiar ni registrar secretos.
 // En despliegues, configurar SMTP_USERNAME y SMTP_PASSWORD en el servidor.
 export function createLoginMailer({ env = process.env, transportFactory = nodemailer.createTransport,
+  fetchImpl = fetch,
   resolveHost = hostname => lookup(hostname, { family: 4 }),
   logger = event => console.warn(JSON.stringify(event)),
   readLocal = () => {
@@ -16,8 +17,8 @@ export function createLoginMailer({ env = process.env, transportFactory = nodema
   },
 } = {}) {
   return async (email, code) => {
-    if(env.MAIL_TRANSPORT==='resend'){
-      return createAppMailer({env})(email,'Código de verificación',`Tu código de verificación es: ${code}. Vence en 5 minutos. Si no lo solicitaste, ignora este mensaje.`);
+    if(['resend','apps_script'].includes(env.MAIL_TRANSPORT)){
+      return createAppMailer({env,fetchImpl})(email,'Código de verificación',`Tu código de verificación es: ${code}. Vence en 5 minutos. Si no lo solicitaste, ignora este mensaje.`);
     }
     let username = env.SMTP_USERNAME, password = env.SMTP_PASSWORD;
     if (!username && !password && env.NODE_ENV !== 'production') {

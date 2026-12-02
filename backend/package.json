@@ -10,8 +10,12 @@
     "start": "node start.js",
     "test": "node --import ./testing/block_provider_network.js --test",
     "db:check": "node start.js neon-check",
+    "db:integration": "node start.js postgres-live-check",
+    "db:import": "node start.js postgres-import",
+    "mail:setup": "node scripts/google_mail_setup.js",
+    "render:env": "node scripts/render_env_export.js",
     "services:access": "node scripts/services_access.js",
-    "catalog:status": "node scripts/catalog_status.js",
+    "catalog:status": "node start.js catalog-status",
     "gestopago:check": "node scripts/gestopago_check.js",
     "catalog:worker": "node start.js catalog-worker"
   },

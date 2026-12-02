@@ -1,18 +1,20 @@
-# Prepared only; does not deploy or create paid resources automatically.
-# SQLite requires this persistent disk. Review the plan before creating the service.
+# Free classroom deployment. PostgreSQL migration and email relay must be ready first.
 services:
   - type: web
     name: mi-app
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
+    autoDeployTrigger: off
     healthCheckPath: /health
     numInstances: 1
-    disk:
-      name: app-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
+      - key: APP_STORAGE
+        value: postgres
+      - key: APP_DATABASE_SCHEMA
+        value: mi_app
+      - key: DATABASE_URL
+        sync: false
       - key: PAYPAL_BASE_URL
         value: https://api-m.sandbox.paypal.com
       - key: PAYPAL_CLIENT_ID
@@ -23,9 +25,9 @@ services:
         sync: false
       - key: APP_ADMIN_PASSWORD
         sync: false
-      - key: SMTP_USERNAME
+      - key: GOOGLE_MAIL_WEBAPP_URL
         sync: false
-      - key: SMTP_PASSWORD
+      - key: GOOGLE_MAIL_SECRET
         sync: false
       - key: MAIL_TRANSPORT
-        value: smtp
+        value: apps_script

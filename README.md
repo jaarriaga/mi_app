@@ -1,65 +1,53 @@
-# mi_app
+﻿# mi_app
 
-## Flutter Web
+Aplicación Flutter para Android y Web con un backend Node.js/Express. Incluye productos, carrito, pedidos, verificación por correo, PayPal Sandbox y compras digitales de Gestopago.
 
-La misma aplicación usa autenticación de contraseña + código por correo y una base
-compartida en Node para Web. Android conserva su base por defecto. Ver
-[ejecución, pruebas y preparación para Render](backend/WEB_RENDER.md).
+## Publicación gratuita
+
+El despliegue preparado utiliza **Render Free + Neon PostgreSQL**. El correo puede enviarse por HTTPS mediante un Apps Script autorizado por el propietario de una cuenta Gmail. Las credenciales permanecen en el backend.
+
+Consulta [la guía de configuración y publicación](backend/WEB_RENDER.md) para autorizar el correo, configurar las variables privadas y crear el Blueprint. Render todavía no está publicado. La plantilla utiliza una instancia gratuita, sin disco y con despliegues automáticos desactivados.
+
+## Ejecutar localmente
 
 ```powershell
-# Terminal 1: backend
+# Terminal 1, desde la raíz:
 cd backend
-npm start
-# Terminal 2: desde la raíz
+npm.cmd ci
+npm.cmd start
+```
+
+```powershell
+# Terminal 2, desde la raíz:
+flutter pub get
 flutter run -d chrome --web-port=5173 --dart-define=APP_BACKEND_URL=http://localhost:3000
 ```
 
-No uses `app_config.local.json` al compilar Web: contiene secretos del flujo
-Android anterior. Render todavía no se ha publicado; el Blueprint requiere revisar
-el plan con disco persistente y configurar los secretos solo en el servidor.
+Web utiliza los usuarios y pedidos del backend. Android conserva SQFlite por defecto. El backend admite `APP_STORAGE=sqlite` o `APP_STORAGE=postgres`; la selección debe ser explícita y tener una base preparada. Los datos originales no se borran al importar a Neon. Las sesiones anteriores no se importan.
 
-La integración de PayPal Sandbox, configuración del backend y pruebas están documentadas en [backend/README.md](backend/README.md).
+No compiles Web con `app_config.local.json`: puede contener configuración privada del flujo Android anterior. Ninguna contraseña ni credencial debe incorporarse en los argumentos `--dart-define` de una aplicación publicada.
 
-El módulo de consulta de **Servicios GestoPago/PuntoRed**, acceso privado, sincronización y migración SQLite está documentado en [backend/SERVICIOS.md](backend/SERVICIOS.md).
-
-## Configuración local de Flutter
-
-El correo y las credenciales del administrador inicial se configuran fuera del código:
+## Verificaciones
 
 ```powershell
-Copy-Item app_config.example.json app_config.local.json
-# Completa app_config.local.json con tus datos locales.
-flutter pub get
-flutter run --dart-define-from-file=app_config.local.json
+# Desde backend; proveedores externos bloqueados:
+npm.cmd test
+# Solo lectura de conexión Neon:
+npm.cmd run db:check
+# PostgreSQL temporal con correo y pagos ficticios:
+npm.cmd run db:integration
 ```
 
-`app_config.local.json` está ignorado por Git. En este equipo ya contiene la configuración anterior; no lo sobrescribas. La configuración local de VS Code permite ejecutar con estos argumentos mediante F5. Si cambias las variables, detén y vuelve a ejecutar la app con el comando anterior.
+Desde la raíz: `flutter analyze`, `flutter test` y `flutter build web --no-web-resources-cdn`.
 
-`SMTP_USERNAME` y `SMTP_PASSWORD` se usan para enviar correos. `INITIAL_ADMIN_EMAIL` e `INITIAL_ADMIN_PASSWORD` solo crean el administrador en una base nueva; no modifican los usuarios ni contraseñas de una base existente. `PAYPAL_BACKEND_URL` indica la URL del backend accesible desde el dispositivo. No incluyas credenciales PayPal en este archivo: se configuran exclusivamente en `backend/.env`.
+## Documentación
 
-El acceso a Servicios se obtiene automáticamente al verificar el correo de inicio de sesión, sin códigos personales adicionales. El backend envía y valida ese mismo código; en desarrollo reutiliza el SMTP de `app_config.local.json` si no se ha configurado `SMTP_USERNAME` y `SMTP_PASSWORD` en `backend/.env`. Consulta [el flujo y configuración de Servicios](backend/SERVICIOS.md).
+- [PayPal y backend](backend/README.md).
+- [Catálogo y servicios](backend/SERVICIOS.md).
+- [Compras digitales](backend/COMPRAS_DIGITALES.md).
+- [Perfil restringido Gestopago DEMO](backend/GESTOPAGO_DEMO.md).
+- [Web, Neon, correo y Render](backend/WEB_RENDER.md).
 
-Git excluye archivos de entorno, configuración local, claves, certificados, bases de datos, registros de pagos, dependencias y compilaciones. Las plantillas `app_config.example.json` y `backend/.env.example` contienen solo ejemplos y sí se versionan.
+El despliegue conserva PayPal Sandbox, Gestopago en modo simulado y el actualizador remoto del catálogo desactivado. No habilitar operaciones remotas sin revisar la configuración y autorización correspondientes.
 
-Los valores `--dart-define` quedan incorporados en la aplicación compilada; este cambio mantiene las credenciales fuera de Git. Para distribuir la app, el envío de correo y la administración de usuarios deben usar un servidor que guarde esos secretos.
-
-A new Flutter project.
-
-La implementación controlada de compras digitales con PayPal Sandbox y GestoPago simulado
-se documenta en [backend/COMPRAS_DIGITALES.md](backend/COMPRAS_DIGITALES.md).
-El modo remoto autorizado y restringido al caso DEMO se configura siguiendo
-[backend/GESTOPAGO_DEMO.md](backend/GESTOPAGO_DEMO.md), incluyendo respaldo y revisión de la migración.
-
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Git y Docker excluyen los archivos `.env`, la configuración privada, las bases de datos locales, los registros de pagos, las claves y las compilaciones. Las plantillas de configuración contienen únicamente nombres y ejemplos.

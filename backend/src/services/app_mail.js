@@ -2,9 +2,11 @@ import nodemailer from 'nodemailer';
 import { readFileSync } from 'node:fs';
 import { lookup } from 'node:dns/promises';
 import { GestopagoError } from './gestopago_error.js';
+import { createGoogleMail } from './google_mail.js';
 // All transports execute on Node only. No secrets or SMTP sockets in Flutter Web.
 export function createAppMailer({env=process.env,fetchImpl=fetch,transportFactory=nodemailer.createTransport,resolveHost=host=>lookup(host,{family:4})}={}) {
   return async(to,subject,text)=>{
+    if(env.MAIL_TRANSPORT==='apps_script')return createGoogleMail({env,fetchImpl})(to,subject,text);
     if(env.MAIL_TRANSPORT==='resend'){
       if(!env.RESEND_API_KEY||!env.MAIL_FROM)throw new GestopagoError(503,'LOGIN_MAIL_NOT_CONFIGURED');
       try{

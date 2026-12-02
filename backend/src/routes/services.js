@@ -16,7 +16,7 @@ export function createServicesRouter({ client = createGestopagoClient(), catalog
     if (!current || now() >= current.until) { requests.set(key, { count: 1, until: now() + 60000 }); return true; }
     return ++current.count <= maximum;
   }
-  router.use((req, res, next) => {
+  router.use(async (req, res, next) => {
     try {
       for (const [key, value] of requests) if (now() >= value.until) requests.delete(key);
       const logo = req.method === 'GET' && req.path.startsWith('/logos/');
@@ -26,7 +26,7 @@ export function createServicesRouter({ client = createGestopagoClient(), catalog
         res.set('Retry-After', '60'); throw new GestopagoError(429, 'SERVICES_RATE_LIMIT');
       }
       const header = req.get('Authorization') || '';
-      req.servicesUser = authorize(header.startsWith('Bearer ') ? header.slice(7) : '');
+      req.servicesUser = await authorize(header.startsWith('Bearer ') ? header.slice(7) : '');
       if (!allowed(`${bucket}user:${req.servicesUser.subject || req.servicesUser.userId}`, maximum)) {
         res.set('Retry-After', '60'); throw new GestopagoError(429, 'SERVICES_RATE_LIMIT');
       }
@@ -43,7 +43,7 @@ export function createServicesRouter({ client = createGestopagoClient(), catalog
       if (!/^[1-9]\d{0,9}\.png$/.test(req.params.file)) throw new GestopagoError(400, 'INVALID_SERVICE_ID');
       const id = Number(req.params.file.slice(0, -4));
       if (id > 2147483647) throw new GestopagoError(400, 'INVALID_SERVICE_ID');
-      if (!catalog.hasService(id)) throw new GestopagoError(404, 'GESTOPAGO_LOGO_NOT_FOUND');
+      if (!await catalog.hasService(id)) throw new GestopagoError(404, 'GESTOPAGO_LOGO_NOT_FOUND');
       const bytes = await logos.get(id);
       res.set('X-Content-Type-Options', 'nosniff').type('image/png').send(bytes);
     } catch (error) { next(error); }

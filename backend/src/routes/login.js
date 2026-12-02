@@ -7,11 +7,11 @@ export function createLoginRouter(sessions) {
   router.post('/login-code', async (req, res, next) => {
     try { res.json(await sessions.start(req.body || {}, req.ip)); } catch (error) { next(error); }
   });
-  router.post('/verify-code', (req, res, next) => {
-    try { res.json(sessions.verify(req.body || {}, req.ip)); } catch (error) { next(error); }
+  router.post('/verify-code', async (req, res, next) => {
+    try { res.json(await sessions.verify(req.body || {}, req.ip)); } catch (error) { next(error); }
   });
-  router.post('/logout', (req, res, next) => {
-    try { sessions.revoke((req.get('Authorization') || '').replace(/^Bearer /, '')); res.json({ status: 'ok' }); }
+  router.post('/logout', async (req, res, next) => {
+    try { await sessions.revoke((req.get('Authorization') || '').replace(/^Bearer /, '')); res.json({ status: 'ok' }); }
     catch (error) { next(error); }
   });
   router.use((error, _req, res, _next) => {

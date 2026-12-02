@@ -97,7 +97,7 @@ export function createGestopagoDemoSupplier({ env = process.env, fetchImpl = fet
             keyBase64: required('AES_KEY_BASE64'), ivBase64: required('AES_IV_BASE64'),
           })) fail();
       const request = await client.prepareTransactionRequest(operation, original.form);
-      beforeDispatch();
+      await beforeDispatch();
       // Authentication has its own deadline. Give the actual POST its full timeout.
       timer = setTimeout(() => controller.abort(), 15000);
       dispatched = true;

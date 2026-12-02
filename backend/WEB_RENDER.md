@@ -1,279 +1,205 @@
-# La misma aplicación en Android y Web
+﻿# Android y Web: despliegue gratuito con Render y Neon
 
-## Causas encontradas
+## Estado actual
 
-El flujo original validaba contraseña y usuario contra SQFlite del dispositivo.
-Ese plugin no ofrece una base Android dentro del navegador. Si el backend fallaba,
-el login intentaba enviar correo directamente con Mailer/SMTP, que requiere sockets
-no disponibles en Web. Además, el backend no contestaba preflight CORS, y la URL
-por defecto `10.0.2.2` solo corresponde al emulador Android. Los formularios no
-tenían un ancho máximo y algunos `Column` no podían desplazarse con poco alto.
+El backend admite `APP_STORAGE=postgres` y conserva el modo local `sqlite`. La
+aplicación Flutter mantiene sus pantallas y endpoints: Web usa el servidor;
+Android conserva SQFlite por defecto y puede optar por el almacenamiento compartido.
+No se borraron ni sobrescribieron las bases Android o SQLite del backend.
 
-## Cambios de arquitectura
+Se comprobó la conexión Neon con TLS y se probaron flujos completos en esquemas
+temporales: contraseña + OTP, administración, carrito, pago ficticio, pedidos,
+incidencias digitales, reinicios, reserva concurrente del catálogo e importación
+atómica. Estas pruebas no enviaron correo real ni llamaron PayPal o Gestopago.
 
-Se conservan las pantallas y la fachada SQLHelper. Web usa por defecto
-`USE_BACKEND_STORAGE=true`; Android conserva su almacenamiento actual. Android
-puede optar por el almacenamiento compartido con el mismo define. No hay una segunda
-app ni una segunda implementación del carrito en Flutter.
+Con autorización expresa del propietario, se copiaron al esquema `mi_app` de Neon
+los 2 usuarios, 6 productos, 1 pedido físico, 5 órdenes digitales, 7 estados PayPal
+y el catálogo de 901 productos, con sus asociaciones y fechas originales.
+Las sesiones anteriores y las cachés de tokens no se copiaron: iniciar sesión de
+nuevo. Los archivos locales originales permanecen intactos.
 
-- **Node** gestiona usuarios compartidos, hashes scrypt con sal aleatoria, roles,
-  productos, carrito, pedidos físicos e historial. La contraseña nunca se devuelve.
-- Se añade `commerce.sqlite` al directorio privado de datos, con una migración inicial
-  transaccional `001_commerce.sql`. Las bases `digital.sqlite`, catálogo y Android
-  conservan sus esquemas y datos. No se migraron datos instalados durante el desarrollo.
-- Los seis productos iniciales se insertan sin sobrescribir productos, precios o stock
-  existentes. El catálogo de 901 servicios se entrega como semilla sanitizada, con su
-  fecha original: no se simula una actualización ni se llama a getProductList.
-  También se incluyen los 35 PNG válidos de logos que ya estaban guardados, conservando
-  su fecha. No contienen archivos de cuenta ni tokens; los restantes usan el respaldo
-  visual existente cuando no está disponible el proveedor.
-- El navegador guarda la sesión solo en memoria y una caché temporal del catálogo/logos.
-  No guarda contraseñas, SMTP, llaves Gestopago ni una copia de los pedidos como autoridad.
-- `SQLHelper` conserva los métodos usados por las pantallas; las ramas compartidas
-  llaman a operaciones permitidas del backend. No existe un endpoint de SQL arbitrario.
-- Android sigue usando sus datos locales por defecto. No se copiaron automáticamente
-  sus usuarios, stock ni pedidos al servidor. Para compartir los datos con Android,
-  activar `USE_BACKEND_STORAGE=true` y usar una cuenta del servidor; una importación
-  histórica requiere exportación y revisión previa de conflictos, sin sobrescribir.
+**Render todavía no se ha desplegado. Falta autorizar el correo de Google.**
 
-## Autenticación y correo
+## Qué se guarda en Neon
 
-1. `/app/auth/login` verifica contraseña en Node antes de enviar el código.
-2. Se reutiliza `/auth/verify-code`: seis dígitos, cinco minutos, un solo uso y cinco
-   intentos válidos de formato. No se concede sesión antes de verificar el código.
-3. La sesión del login con contraseña incluye un permiso interno `app:access`. Los
-   tokens antiguos de solo correo no pueden utilizar los endpoints de usuarios/tienda.
-4. Roles, propietario y versión de credenciales se comprueban en SQLite en cada operación.
-   Cambios de contraseña/correo/rol invalidan sesiones previas. La identidad permanece
-   estable al cambiar correo, conservando la propiedad del historial digital.
-5. Recuperación: código por correo y nueva contraseña después de verificarlo. Web
-   no envía ni guarda una contraseña temporal antes de validar el correo.
-6. La compra física web confirma identidad con contraseña y otro código por correo;
-   no se omite la confirmación porque `local_auth` no esté disponible en el navegador.
+- Usuarios, hashes scrypt, roles, recuperación, productos, carrito y pedidos físicos.
+- Órdenes digitales, capturas, intentos/eventos, comprobantes, UPC y tareas pendientes.
+- Catálogo, fechas e intentos de actualización; la lectura de Servicios no llama al proveedor.
+- Hashes de sesiones y estado duradero de las operaciones PayPal físicas.
+- Metadatos de autenticación Gestopago cuando posteriormente se habilite un perfil autorizado.
 
-En Web todo el correo sale de Node. SMTP y las claves de correo HTTPS se configuran
-solo en `backend/.env` o secretos de Render. En desarrollo Node puede reutilizar la
-configuración local existente, leyéndola **en el servidor**, sin enviarla al navegador.
-El APK Android anterior conserva su comportamiento; el modo compartido también usa
-Node para login, recuperación y comprobantes, sin SMTP del cliente.
+La migración `003_postgres.sql` crea tablas dentro de un namespace nuevo. No se
+ejecuta sobre SQLite ni borra esquemas existentes. Los procesos de la aplicación
+comprueban la versión; no crean ni migran tablas automáticamente al arrancar.
 
-La captura PayPal sigue comprobándose realmente en Sandbox. Los pedidos Web requieren
-una captura guardada por el backend, vinculada a cuenta, importe y firma del carrito.
-Stock, detalle, unicidad de orden/captura y vaciado del carrito se guardan en una
-transacción. No basta con enviar un captureId desde el navegador. Los comprobantes
-de pedidos físicos se envían desde Node y no se reintentan automáticamente si su envío
-quedó incierto. No se modificó el contrato ni los mecanismos de idempotencia de Gestopago.
+Los importes, capturas y propietarios se verifican en Node. Las transacciones
+PostgreSQL usan un mismo cliente, restricciones únicas y bloqueos persistentes.
+No se confirma una entrega por recibir HTTP 200, ni por abrir un redirect PayPal.
 
-## Ejecución local
+## 1. Preparar Gmail por HTTPS, sin comprar un dominio
 
-Terminal 1 (detener primero la instancia anterior con Ctrl+C):
+Esta alternativa usa MailApp de una cuenta **Gmail** mediante Google Apps Script.
+Los destinatarios pueden usar Gmail, Hotmail u otro correo. El backend no necesita
+sockets SMTP ni la contraseña de Gmail para este transporte.
+
+1. Abre https://script.new con tu cuenta Gmail y crea un proyecto llamado
+   `Mi App - Correo`.
+2. En el editor `Código.gs` / `Code.gs`, sustituye el ejemplo por el contenido
+   completo de `backend/google-mail/Code.gs` de este repositorio.
+3. En VS Code abre `backend/.env` y localiza `GOOGLE_MAIL_SECRET`. El comando
+   `npm run mail:setup` ya preparó un valor privado. Copia solo el valor,
+   sin comillas, sin pegarlo en el código ni en mensajes.
+4. En Apps Script abre **Configuración del proyecto** (engranaje) y
+   **Propiedades del script** / **Script properties**. Añade:
+   - Propiedad: `API_SECRET`
+   - Valor: el valor privado de `GOOGLE_MAIL_SECRET`.
+   Guarda las propiedades.
+5. Arriba pulsa **Implementar / Deploy → Nueva implementación / New deployment**.
+   Selecciona **Aplicación web / Web app**.
+6. Configura **Ejecutar como: Yo / Me** y **Quién tiene acceso: Cualquier persona /
+   Anyone**. La protección del envío la realiza el secreto compartido; las peticiones
+   sin él se rechazan antes de usar MailApp.
+7. Implementa y completa personalmente la autorización de envío de correo que Google
+   solicite para tu propio proyecto.
+8. Copia la URL terminada en `/exec` y guárdala en `backend/.env`:
+
+```env
+GOOGLE_MAIL_WEBAPP_URL="URL_DE_TU_IMPLEMENTACION_TERMINADA_EN_EXEC"
+MAIL_TRANSPORT=apps_script
+```
+
+No cambies `GOOGLE_MAIL_SECRET`. No copies el archivo `.env` a GitHub. Abrir la URL
+con el navegador devuelve `POST_REQUIRED`: es normal, porque solo Node debe enviarla
+por POST. No uses la dirección del editor ni una URL terminada en `/dev`.
+
+El relay reserva un identificador antes del envío; una respuesta incierta no provoca
+un reenvío automático. Los códigos siguen venciendo a los cinco minutos y siendo de
+un solo uso. Google mantiene cuotas diarias; las cuentas personales tienen un límite
+publicado de 100 destinatarios diarios, compartido por tus scripts. No se garantiza
+la entrega real hasta probar un login desde la aplicación.
+
+Fuentes oficiales: [aplicaciones web](https://developers.google.com/apps-script/guides/web),
+[MailApp](https://developers.google.com/apps-script/reference/mail/mail-app),
+[cuotas](https://developers.google.com/apps-script/guides/services/quotas).
+
+## 2. Ejecutar y comprobar localmente
+
+Terminal del backend:
 
 ```powershell
 cd "C:\Users\EL BETO\mi_app\backend"
-npm start
+npm.cmd start
 ```
 
-Terminal 2:
+Terminal de Flutter:
 
 ```powershell
 cd "C:\Users\EL BETO\mi_app"
-flutter run -d chrome --web-port=5173 --dart-define=APP_BACKEND_URL=http://localhost:3000
-```
-
-Si PowerShell no reconoce `flutter`, usa la ruta del SDK instalado en este equipo:
-
-```powershell
 & "C:\src\flutter_windows_3.47.3-stable\flutter\bin\flutter.bat" run -d chrome --web-port=5173 --dart-define=APP_BACKEND_URL=http://localhost:3000
 ```
 
-**No utilizar `--dart-define-from-file=app_config.local.json` para Web.** Ese archivo
-contiene secretos para el flujo Android antiguo. Web no los necesita.
+Inicia sesión de nuevo con una cuenta importada y confirma el código que llegue.
+Comprueba productos, carrito, historial y administración. No hace falta efectuar un
+pago para comprobar el login. Si autorizas después una compra, usa solo PayPal Sandbox.
 
-Entrar en el navegador, registrar una cuenta y completar contraseña + código del
-correo. En desarrollo el administrador inicial se crea en la base nueva a partir
-de `APP_ADMIN_EMAIL`/`APP_ADMIN_PASSWORD`; si no están definidos, Node reutiliza el
-administrador local existente de `app_config.local.json`. En producción no existe ese
-fallback: configurar ambos secretos en el servidor. No se cambia la contraseña de
-un administrador que ya exista en `commerce.sqlite`.
+**No compilar Web con `app_config.local.json`.** El flujo Android antiguo conserva
+esa configuración privada; Web guarda cuentas y correo exclusivamente en Node.
 
-Si aparece un error de correo, comprobar la terminal de Node y las variables SMTP
-del servidor. Si aparece un error de conexión, comprobar que `/health` responde en
-`http://localhost:3000` y que no hay otra instancia antigua ocupando el puerto.
-Para un frontend externo, añadir su origen exacto a `CORS_ORIGINS`, separado por
-comas; nunca usar `*` para resolver un problema de permisos. En desarrollo se permiten
-orígenes localhost/127.0.0.1; en producción solo los configurados y el propio backend.
+En desarrollo se permiten orígenes localhost. La versión publicada utiliza el mismo
+origen HTTPS de Render y rechaza backends HTTP/locales desde una página HTTPS.
+La ubicación necesita permiso del navegador; en Web no se invoca el geocodificador
+nativo. Los popups PayPal se abren con una acción explícita del usuario.
 
-Android permanece compatible:
+## 3. Llevar las variables privadas a Render
+
+Después de configurar la URL del correo, desde `backend` ejecuta:
 
 ```powershell
-# Flujo local existente (solo uso privado de desarrollo):
-flutter run --dart-define-from-file=app_config.local.json
-# Modo compartido opcional, sin secretos en el frontend:
-flutter run --dart-define=USE_BACKEND_STORAGE=true --dart-define=APP_BACKEND_URL=http://10.0.2.2:3000
+npm.cmd run render:env
 ```
 
-## Responsive y compatibilidad
+Esto prepara **`backend/.env.render.local`**, excluido de Git y del Docker build.
+Solo muestra los nombres que falten, nunca los valores. Contiene las siete variables
+privadas solicitadas por el Blueprint:
 
-Las pantallas existentes tienen un contenedor de ancho máximo. Login y recuperación
-son desplazables y limitan el formulario a aproximadamente 520 px; los formularios
-de perfil/registro se limitan a 600 px y las listas a 1200 px. Los menús pasan a
-mosaicos en escritorio; Servicios conserva tres columnas en móvil y cuatro/seis
-cuando hay espacio. Las imágenes externas pueden utilizar elementos HTML si el
-servidor de imágenes no permite CORS. Se conserva el estilo Material y el tema.
+| Variable | Uso |
+| --- | --- |
+| `DATABASE_URL` | Conexión privada a Neon |
+| `APP_ADMIN_EMAIL` | Administrador inicial si la base es nueva |
+| `APP_ADMIN_PASSWORD` | Contraseña inicial; no restablece cuentas importadas |
+| `PAYPAL_CLIENT_ID` | App PayPal Sandbox |
+| `PAYPAL_CLIENT_SECRET` | Secreto PayPal Sandbox |
+| `GOOGLE_MAIL_WEBAPP_URL` | URL de tu Apps Script `/exec` |
+| `GOOGLE_MAIL_SECRET` | Debe coincidir con la propiedad `API_SECRET` de Google |
 
-La ubicación web requiere permiso del navegador y HTTPS (localhost permite desarrollo).
-El geocodificador nativo no se invoca en Web; se mantienen las coordenadas y el mapa.
-Los popups de PayPal se abren mediante una acción del usuario; volver a la app y
-verificar el pago continúa siendo necesario. No se confirma una compra al visitar
-un redirect.
+Copia los valores únicamente al panel **Environment** de tu servicio Render o a los
+campos privados que solicite el Blueprint. No pegues este archivo en un chat.
+No copies el `.env` completo: incluye configuraciones locales que no corresponden
+al despliegue, como `PUBLIC_BASE_URL` con una IP de tu red.
 
-## Compilar y comprobar
+## 4. Publicar en Render Free
+
+1. Entra en https://dashboard.render.com e inicia sesión. Conecta GitHub.
+2. Elige **New → Blueprint** y el repositorio `jaarriaga/mi_app`, rama `main`.
+3. Render debe leer `render.yaml` en la raíz. No selecciones `backend` como raíz:
+   el Dockerfile necesita también Flutter para compilar la Web.
+4. Comprueba antes de aplicar: **plan Free, una instancia, sin disco**. La base
+   externa debe seguir en Neon **Free**. No contratar un plan de pago.
+5. Completa las siete variables privadas anteriores. `MAIL_TRANSPORT=apps_script`
+   y `APP_STORAGE=postgres` ya están definidos en la plantilla.
+6. Crea el Blueprint. Render compilará Flutter y Node usando el Dockerfile.
+7. Cuando aparezca **Live**, abre el enlace HTTPS del servicio y prueba
+   `/health`, login con código, catálogo, carrito e historiales.
+
+No definir `PUBLIC_BASE_URL` con localhost o una IP privada. Render proporciona
+`RENDER_EXTERNAL_URL`, que Node utiliza automáticamente. El frontend release utiliza
+ese mismo origen. Para un frontend externo, configurar solo su origen exacto en
+`CORS_ORIGINS`; no usar `*`.
+
+Los despliegues automáticos están desactivados. Para actualizar tras un push,
+utiliza **Manual Deploy → Deploy latest commit**. No hace falta recompilar una APK.
+
+El plan Free se suspende por inactividad y puede tardar en despertar. Sus archivos
+locales son temporales: solo se usan para cachés, no para pagos, usuarios o pedidos.
+No ofrece la disponibilidad de un sistema de pagos en producción. Se mantiene
+PayPal Sandbox y Gestopago simulado; el actualizador remoto sigue desactivado.
+
+Fuentes: [Blueprints](https://render.com/docs/infrastructure-as-code),
+[Free](https://render.com/docs/free), [despliegues](https://render.com/docs/deploys),
+[Neon Free](https://neon.com/pricing).
+
+## Verificaciones y mantenimiento
 
 ```powershell
-flutter analyze
-flutter test
-flutter build web --no-web-resources-cdn
-cd backend
-npm test
+# Desde backend. No llama proveedores ni correo real:
+npm.cmd test
+# Conexión Neon: únicamente SELECT 1 en una transacción de solo lectura:
+npm.cmd run db:check
+# Flujo real PostgreSQL en esquemas temporales, con pagos/correo sintéticos:
+npm.cmd run db:integration
+# Estado del catálogo almacenado, sin getProductList:
+npm.cmd run catalog:status
+# Plan de importación; no copia datos:
+npm.cmd run db:import
 ```
 
-La compilación web usa el mismo origen que la página HTTPS publicada por defecto.
-Se puede servir localmente `build/web` con Node, abriendo `http://localhost:3000`,
-después de reiniciar el backend. Este modo permite comprobar el build de entrega
-sin publicar. Un backend distinto requiere `--dart-define=APP_BACKEND_URL=https://...`.
-La versión publicada rechaza una URL HTTP o local en una página HTTPS.
+La copia existente ya está realizada. No repetirla para actualizar Neon con datos
+locales: el importador rechaza sobrescribir información nueva. Para una instalación
+nueva y tras revisar el plan y detener el backend local, el comando explícito es
+`npm run db:import -- --apply --source-stopped`. Conserva IDs y asociaciones en una
+transacción, rechaza esquemas ajenos y nunca altera los archivos fuente.
 
-Las pruebas de navegador están en `test/web_app_test.dart` y usan HTTP/OTP falsos:
+El catálogo mantiene la fecha original. Actualizar en Flutter solo sincroniza desde
+el backend; no autentica ni consulta getProductList. El proceso separado `catalog:worker`
+solo actúa si se habilita expresamente. En PostgreSQL reserva bajo un bloqueo de base,
+respeta 24 horas y día local, y no reintenta automáticamente los errores.
 
-```powershell
-flutter test test/web_app_test.dart --platform chrome
-```
+Pruebas Flutter desde la raíz: `flutter analyze`, `flutter test` y
+`flutter build web --no-web-resources-cdn`. Las pruebas de Chrome están en
+`test/web_app_test.dart`. El SDK Windows 3.47.3 necesita aquí la corrección local de
+ruta de assets del servidor de tests; el helper existente evita tocar el SDK:
+`node scripts/test_web_windows.mjs "C:\src\flutter_windows_3.47.3-stable\flutter"`.
 
-Flutter 3.47.3 tiene aquí un problema del servidor de tests en Windows: transforma
-`canvaskit/...` en separadores Windows antes de comparar un prefijo con `/`, devolviendo
-404 para sus propios JS/WASM. `scripts/test_web_windows.mjs` reproduce la prueba con
-una copia temporal de flutter_tools y corrige únicamente esa comparación de ruta:
-
-```powershell
-node scripts/test_web_windows.mjs "C:\src\flutter_windows_3.47.3-stable\flutter"
-```
-
-No modifica el SDK instalado ni desactiva TLS, CORS o autenticación. No es un cambio
-necesario para Render/Linux ni se copia al despliegue. Las pruebas no realizan correos,
-sendTx/confirmTx/getProductList ni capturas PayPal reales.
-
-Resultados de esta entrega (2 de diciembre de 2026):
-
-- `flutter analyze --no-pub`: sin incidencias.
-- `flutter test --no-pub`: 67 aprobadas; las dos pruebas exclusivas de Chrome se omiten aquí.
-- Pruebas en Chrome con la copia temporal del SDK: dos aprobadas, acceso de usuario y
-  administrador mediante contraseña y OTP; servidor y correo sustituidos por dobles de prueba.
-- Backend: 158 aprobadas, con bloqueo de red hacia los proveedores y bases temporales.
-- `flutter build web --no-pub --no-wasm-dry-run --no-web-resources-cdn`: correcto,
-  resultado en `build/web`. No se encontraron archivos privados ni valores secretos
-  de la configuración local en el JavaScript compilado.
-- Pendiente: envío SMTP real, compra manual Sandbox autorizada, prueba en Android físico
-  y construcción de la imagen Docker/Render. Docker no está instalado en este equipo.
-  El despliegue y el enlace público todavía no se han creado.
-
-## Render y GitHub: preparado, todavía no publicado
-
-### Modalidad gratuita solicitada
-
-La configuración `render.yaml` actual sigue siendo **Starter de pago con disco**.
-No aplicarla para una publicación gratuita. Cambiar únicamente `plan` a `free`
-no conserva usuarios ni pedidos: Render pierde las escrituras locales al reiniciar.
-
-Para una publicación gratuita persistente se propone Render Free para Node/Web y
-una base externa gratuita, por ejemplo Neon Free (PostgreSQL). Esto requiere una
-adaptación real del backend: el código actual usa SQLite síncrono, no consume
-`DATABASE_URL` para las compras y no puede migrarse a PostgreSQL solo añadiendo esa variable.
-
-Se preparó `npm run db:check` en `backend`: lee `DATABASE_URL` desde `backend/.env`,
-valida el host Neon y el certificado TLS, y ejecuta exclusivamente `SELECT 1` dentro
-de una transacción de solo lectura. No inicia el servidor, no crea tablas ni migra
-los usuarios o pedidos. Sus errores no imprimen la cadena ni la contraseña.
-Una respuesta `{"ok":true,"provider":"neon","readOnly":true}` comprueba únicamente
-la conexión; todavía no significa que la aplicación guarde las compras en Neon.
-
-Antes de preparar el Blueprint gratuito deben resolverse todos estos almacenes:
-
-- `commerce.sqlite`: usuarios, recuperación, carrito, productos, pedidos y comprobantes.
-- `digital.sqlite`: capturas, órdenes digitales, intentos/eventos y tareas con idempotencia.
-- `gestopago-catalog.sqlite`: catálogo e intentos de actualización; no perder el control diario.
-- `login-sessions.json` y `orders.json`: sesiones y comprobación de PayPal físico.
-- Metadatos privados de tokens si posteriormente se autoriza Gestopago remoto.
-
-La migración debe conservar las bases locales, probarse con copias temporales y
-mantener los límites e identificadores de pago. No usar copias periódicas del archivo
-SQLite como sustituto de persistencia transaccional antes de capturar un pago.
-
-El SMTP de Gmail tampoco funcionará en los puertos bloqueados de Render Free.
-El backend ya admite correo HTTPS con `MAIL_TRANSPORT=resend`, `RESEND_API_KEY` y
-`MAIL_FROM`; se necesita una cuenta y remitente autorizados. El dominio de pruebas
-de un proveedor no permite asumir que podrán entrar todos los usuarios del profesor.
-Si no se cuenta con un dominio autorizado, elegir y comprobar un transporte compatible
-antes de desplegar. No quitar el segundo factor ni publicar códigos como solución.
-
-Primeros pasos externos: conectar la cuenta de Render y crear un proyecto **Free**
-en la base elegida. Guardar las credenciales solamente en archivos privados del
-servidor o secretos del despliegue, nunca en mensajes, Flutter ni GitHub. Todavía no
-se ha implementado la adaptación PostgreSQL ni creado un servicio gratuito.
-
-Fuentes: [Render Free](https://render.com/docs/free),
-[Neon Free](https://neon.com/pricing), [correo HTTPS](https://resend.com/docs/api-reference/emails/send-email).
-
-`Dockerfile` compila Flutter Web sin secretos y Node sirve el build y la API bajo
-el mismo origen HTTPS. `.dockerignore` excluye configuraciones locales, bases, claves,
-APK y dependencias. `render.yaml` prepara **una instancia Starter con disco persistente**;
-no se ejecutó Docker ni se crearon recursos o cobros.
-
-No utilizar Render Free para conservar SQLite: su sistema de archivos es efímero y
-no admite discos persistentes. Además bloquea SMTP 25/465/587. Fuentes oficiales:
-[servicios gratuitos](https://render.com/docs/free),
-[discos persistentes](https://render.com/docs/disks),
-[SMTP en Render](https://render.com/articles/can-i-send-email-over-smtp-from-render).
-
-Pasos pendientes de autorización/configuración:
-
-1. Revisar los cambios, ejecutar pruebas y subir **solo código y la semilla pública
-   sanitizada** a un repositorio GitHub. No subir `.env`, configuraciones privadas,
-   bases, tokens, APK ni llaves. No se hizo commit, push ni publicación en esta entrega.
-2. Revisar el plan y coste de Starter/disco, conectar Render al repositorio y crear
-   el servicio Docker del Blueprint, con una sola instancia y `/var/data` persistente.
-3. Configurar los secretos `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`, `SMTP_USERNAME`,
-   `SMTP_PASSWORD`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`. Mantener la URL PayPal
-   Sandbox. No copiar estos valores al frontend ni al archivo render.yaml.
-4. Render proporciona `RENDER_EXTERNAL_URL`; el backend la usa como URL pública
-   si `PUBLIC_BASE_URL` no está definido. Si se define este último, debe ser HTTPS
-   público. Para otro frontend, configurar su origen exacto en `CORS_ORIGINS`.
-5. Mantener `GESTOPAGO_TX_MODE=simulated`, formularios locales habilitados y actualizador
-   de catálogo desactivado. No habilitar DEMO remoto sin una autorización independiente.
-6. La semilla inicial conserva los 901 productos y su fecha; no contiene compras.
-   Si necesitas los pedidos/usuarios anteriores, revisar una importación privada
-   al disco persistente con respaldo y sin sobrescribir datos. No basta con copiar
-   SQLite de Android sobre `commerce.sqlite`: tienen esquemas distintos.
-7. Abrir el enlace HTTPS, registrar un usuario real de prueba, verificar el correo,
-   probar navegación/carrito y, solo si lo autorizas, una compra PayPal Sandbox.
-
-Alternativa de correo: `MAIL_TRANSPORT=resend`, `RESEND_API_KEY` y `MAIL_FROM` solo en
-Node. Requiere una cuenta y un remitente/dominio autorizados por el proveedor; no
-se inventó una clave ni se realizó un envío. Se usa su API HTTPS documentada:
-[API oficial](https://resend.com/docs/api-reference/emails/send-email).
-Cambiar el transporte de correo no hace persistente SQLite en Render Free; para
-un despliegue gratuito duradero haría falta migrar a un almacén externo persistente.
-
-## Archivos principales
-
-- `lib/sqlhelper.dart`: ramas compartidas, conservando el SQL Android.
-- `lib/services/backend_config.dart`, `app_backend.dart`, `browser_catalog_repository.dart`.
-- `lib/services/gestopago_service.dart`, `paypal_service.dart` y pantallas de login,
-  verificación, recuperación, perfil, compra y menús.
-- `lib/widgets/responsive_body.dart`, `server_purchase_confirmation.dart` y adaptación
-  de anchos en las pantallas existentes.
-- `backend/src/services/commerce.js`, `app_mail.js`, `data_path.js`, `login_session.js`,
-  `login_mail.js`; rutas `commerce.js`, `browser_security.js`; `backend/server.js`.
-- Migración `backend/src/db/migrations/001_commerce.sql`, semillas de productos y
-  catálogo; selección de disco para bases, sesiones, logos y metadatos de token.
-- `backend/commerce.test.js`, `test/web_app_test.dart`, `test/responsive_test.dart`,
-  `scripts/test_web_windows.mjs`, `Dockerfile`, `.dockerignore`, `render.yaml` y plantillas.
+Pendientes externos: autorización del Apps Script, prueba de entrega real de correo,
+primer build Docker/Linux en Render y comprobación del enlace público. No se han
+capturado pagos reales, enviado transacciones Gestopago ni habilitado su actualizador.

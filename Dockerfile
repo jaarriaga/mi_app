@@ -19,7 +19,7 @@ RUN npm ci --omit=dev
 COPY backend/server.js backend/paypal.js backend/start.js ./
 COPY backend/src ./src
 COPY --from=flutter-build /src/build/web /app/public
-ENV NODE_ENV=production WEB_DIST=/app/public DATA_DIR=/var/data PORT=10000
+ENV NODE_ENV=production WEB_DIST=/app/public DATA_DIR=/tmp/mi-app-cache PORT=10000 APP_STORAGE=postgres
 ENV GESTOPAGO_TX_MODE=simulated DIGITAL_ORDERS_ENABLED=true DIGITAL_SIMULATION_CATALOG_FORMS=true GESTOPAGO_CATALOG_UPDATER_ENABLED=false
 ENV GESTOPAGO_CATALOG_SEED_FILE=/app/backend/src/db/gestopago-catalog.seed.json
 ENV GESTOPAGO_LOGO_SEED_DIR=/app/backend/src/db/service-logos

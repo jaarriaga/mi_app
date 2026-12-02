@@ -18,7 +18,7 @@ export function catalogLocalDay(time, timezone) {
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
 function validTime(t) { return Number.isSafeInteger(t) && t >= 0 && t <= 8640000000000000 - catalogDay; }
-function validateSnapshot(s) {
+export function validateSnapshot(s) {
   if (!s || !Array.isArray(s.products) || !s.products.length || s.products.length > 20000 ||
       !validTime(s.fetchedAtMs) || Date.parse(s.fetchedAt) !== s.fetchedAtMs ||
       typeof s.complete !== 'boolean' || typeof s.stale !== 'boolean' || s.total !== s.products.length ||

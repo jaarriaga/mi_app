@@ -65,7 +65,7 @@ export function createGestopagoClient({ env = process.env, fetchImpl = fetch, no
     if (authPending) return authPending;
     if (now() < retryAuthAt) throw new GestopagoError(503, 'GESTOPAGO_AUTH_RETRY_LATER');
     const obtain = async () => {
-      const saved = tokenStore?.load();
+      const saved = await tokenStore?.load();
       if (saved && !saved.rejected && saved.profile === profile && validGestopagoToken(saved.token) &&
           Number.isSafeInteger(saved.obtainedAt) && saved.obtainedAt >= 0 && saved.obtainedAt <= now() &&
           saved.expiresAt === saved.obtainedAt + tokenLifetime && now() < saved.expiresAt) {
@@ -86,7 +86,7 @@ export function createGestopagoClient({ env = process.env, fetchImpl = fetch, no
         throw new GestopagoError(502, 'GESTOPAGO_AUTH_FAILED');
       }
       // Token opaco: no decodificar ni suponer formato JWT estándar.
-      tokenStore?.save({ token: result.token, obtainedAt, expiresAt: obtainedAt + tokenLifetime, profile });
+      await tokenStore?.save({ token: result.token, obtainedAt, expiresAt: obtainedAt + tokenLifetime, profile });
       token = result.token;
       tokenUntil = obtainedAt + tokenLifetime;
       return token;
