@@ -41,6 +41,37 @@ class PedidoDigital {
   bool get pagoConfirmado =>
       datos['paymentStatus'] == 'COMPLETED' && datos['captureId'] != null;
   bool get esIncidencia => pagoConfirmado && estado != 'SUCCEEDED';
+  Map? get _comprobante {
+    final value = datos['receipt'];
+    return pagoConfirmado && value is Map && value['version'] == 1
+        ? value
+        : null;
+  }
+
+  String? get autorizacionPrueba {
+    final value = _comprobante?['testAuthorization'];
+    return !esDemo &&
+            datos['simulated'] == true &&
+            value is String &&
+            RegExp(r'^[0-9]{10}$').hasMatch(value)
+        ? value
+        : null;
+  }
+
+  String? get leyendaServicio {
+    final value = _comprobante?['legend'];
+    return value is String && value.trim().isNotEmpty && value.length <= 8000
+        ? value
+        : null;
+  }
+
+  String? get tipoServicio {
+    final value = _comprobante?['serviceType'];
+    return value is String && value.isNotEmpty && value.length <= 80
+        ? value
+        : null;
+  }
+
   String get estadoPaypal => switch (datos['paymentStatus']) {
     'COMPLETED' => 'Confirmado',
     'REVIEW' => 'Requiere revisión',

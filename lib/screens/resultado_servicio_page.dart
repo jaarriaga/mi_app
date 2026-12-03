@@ -255,6 +255,13 @@ class _ResultadoServicioPageState extends State<ResultadoServicioPage>
                 'Total: \$${order.importe} MXN',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              if (order.autorizacionPrueba != null) ...[
+                const SizedBox(height: 16),
+                SelectableText(
+                  'Número de autorización (prueba): ${order.autorizacionPrueba}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
               if (order.pendientePago && !widget.revision) ...[
                 const SizedBox(height: 20),
                 FilledButton(
@@ -302,6 +309,31 @@ class _ResultadoServicioPageState extends State<ResultadoServicioPage>
                       '${field.value}: ${order.datos[field.key]}',
                     ),
                   ),
+              if (order.leyendaServicio != null) ...[
+                const SizedBox(height: 20),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.tipoServicio ?? 'Información del servicio',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(order.leyendaServicio!),
+                        if (order.esIncidencia) ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'La entrega del servicio sigue sujeta a confirmación del proveedor.',
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (widget.revision) ...[
                 const SizedBox(height: 20),
                 const Text('Historial de revisión (solo lectura)'),

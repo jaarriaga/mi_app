@@ -62,6 +62,119 @@ Future<GestopagoService> connection(
 void main() {
   setUp(GestopagoService.cerrarSesion);
   tearDown(GestopagoService.cerrarSesion);
+  test('autorización de prueba exige pago confirmado y diez dígitos; DEMO conserva los IDs del proveedor', () {
+    final paid = {
+      ...order('MANUAL_REVIEW'),
+      'mode': 'simulated',
+      'paymentStatus': 'COMPLETED',
+      'captureId': 'SYNTHETICCAPTURE',
+      'receipt': {
+        'version': 1,
+        'testAuthorization': '1234567890',
+        'serviceType': 'Recarga telefónica',
+        'legend': 'Leyenda sintética del catálogo.',
+        'legendSource': 'catalog',
+      },
+    };
+    expect(PedidoDigital.fromJson(paid).autorizacionPrueba, '1234567890');
+    expect(
+      PedidoDigital.fromJson({...paid, 'captureId': null}).autorizacionPrueba,
+      isNull,
+    );
+    expect(
+      PedidoDigital.fromJson({...paid, 'paymentStatus': 'PENDING'})
+          .leyendaServicio,
+      isNull,
+    );
+    expect(
+      PedidoDigital.fromJson({
+        ...paid,
+        'receipt': {'version': 1, 'testAuthorization': '123'},
+      }).autorizacionPrueba,
+      isNull,
+    );
+    final demo = PedidoDigital.fromJson({
+      ...paid,
+      'mode': 'demo',
+      'simulated': false,
+      'authorization': '000456',
+    });
+    expect(demo.autorizacionPrueba, isNull);
+    expect(demo.datos['authorization'], '000456');
+    expect(PedidoDigital.fromJson(order()).autorizacionPrueba, isNull);
+  });
+  for (final size in [const Size(390, 844), const Size(1280, 900)]) {
+    testWidgets(
+      'historial muestra autorización y leyenda persistidas en $size sin nuevos pagos',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final paid = {
+          ...order('MANUAL_REVIEW'),
+          'mode': 'simulated',
+          'paymentStatus': 'COMPLETED',
+          'captureId': 'SYNTHETICCAPTURE',
+          'providerStatus': 'REQUIRES_REVIEW',
+          'receipt': {
+            'version': 1,
+            'testAuthorization': '1234567890',
+            'serviceType': 'Recarga telefónica',
+            'legend': 'Para aclaraciones, consulta los canales oficiales del proveedor. Conserva este comprobante. Texto sintético de prueba.',
+            'legendSource': 'catalog',
+          },
+        };
+        final service = await connection((request) {
+          expect(request.method, 'GET');
+          return request.url.path.endsWith(id)
+              ? response(paid)
+              : response({
+                  'orders': [paid],
+                  'nextCursor': null,
+                });
+        });
+        addTearDown(service.dispose);
+        await tester.pumpWidget(
+          MaterialApp(home: PedidosDigitalesPage(userId: 2, conexion: service)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Recarga de prueba'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Número de autorización (prueba): 1234567890'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.text('Número de autorización (prueba): 1234567890'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Autorización Gestopago DEMO:'),
+          findsNothing,
+        );
+        expect(find.text('Verificar pago y continuar'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.textContaining('Texto sintético de prueba.'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Recarga telefónica'), findsOneWidget);
+        expect(
+          find.textContaining('Texto sintético de prueba.'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byIcon(Icons.refresh));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Texto sintético de prueba.'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
   for (final fixed in [true, false]) {
     testWidgets(
       'formulario simulado del catálogo guardado: ${fixed ? 'referencia con precio fijo' : 'referencia e importe de práctica'}',

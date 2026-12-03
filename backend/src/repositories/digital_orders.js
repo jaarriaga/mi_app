@@ -3,6 +3,7 @@ import { asyncDatabase } from '../db/async_database.js';
 import { PaymentError } from '../../paypal.js';
 import { maxConfirmationAttempts } from '../services/gestopago_confirmation_policy.js';
 import { deliveryStatus, publicProviderId, publicProviderMessage, incidentSql } from '../services/digital_incidents.js';
+import { digitalReceiptPresentation } from '../services/digital_receipt.js';
 export function createDigitalRepository(db, now = Date.now) {
   const raw = db;
   db = asyncDatabase(db);
@@ -91,9 +92,15 @@ export function createDigitalRepository(db, now = Date.now) {
     },
     async paid(id, payment, guard = () => {}) {
       await db.transaction(async () => {
-        guard();
+        await guard();
         // Restricción UNIQUE sobre capture_id: nunca puede acreditarse en otra orden digital.
         await db.prepare(`UPDATE digital_payments SET capture_id=?,captured_at=?,status='COMPLETED' WHERE order_id=?`).run(payment.captureId, now(), id);
+        const order = await get(id);
+        if (order.fulfillment_mode === 'simulated') {
+          const product = JSON.parse(order.product_json);
+          product.receiptPresentation = digitalReceiptPresentation(order, product);
+          await db.prepare('UPDATE digital_orders SET product_json=? WHERE id=?').run(JSON.stringify(product), id);
+        }
         await db.prepare("UPDATE digital_orders SET state='PAID',updated_at=? WHERE id=?").run(now(), id);
         await db.prepare("INSERT OR IGNORE INTO digital_jobs(order_id,kind,state,due_at) VALUES(?,'FULFILL','READY',?)").run(id, now());
       });
@@ -103,6 +110,7 @@ export function createDigitalRepository(db, now = Date.now) {
       const diagnostic = await db.prepare('SELECT http_status,error_code FROM gestopago_events WHERE order_id=? ORDER BY id DESC LIMIT 1').get(order.id);
       const confirmation = await db.prepare("SELECT state,due_at,tries FROM digital_jobs WHERE order_id=? AND kind='CONFIRM'").get(order.id);
       const product = JSON.parse(order.product_json);
+      const receipt = digitalReceiptPresentation(order, product);
       return {
         id: order.id,
         productId: order.product_id,
@@ -127,6 +135,7 @@ export function createDigitalRepository(db, now = Date.now) {
         } : {}),
         paypalOrderId: order.paypal_order_id,
         captureId: order.capture_id,
+        ...(receipt ? { receipt } : {}),
         createdAt: new Date(order.created_at).toISOString(),
         expiresAt: new Date(order.expires_at).toISOString(),
         ...(attempt ? {

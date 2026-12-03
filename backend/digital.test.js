@@ -461,6 +461,9 @@ test('application preview preserves verified payment and leaves delivery in revi
   assert.equal(receipt.captureId, capture);
   assert.equal(receipt.transactionId, null);
   assert.equal(receipt.authorization, null);
+  assert.match(receipt.receipt.testAuthorization, /^[1-9][0-9]{9}$/);
+  assert.equal(JSON.parse((await f.repo.get(id)).product_json).receiptPresentation.testAuthorization, receipt.receipt.testAuthorization);
+  assert.equal((await f.service.list(user, undefined, 'incidents')).orders[0].receipt.testAuthorization, receipt.receipt.testAuthorization);
   assert.equal(receipt.code, null);
   assert.equal(receipt.providerHttpStatus, null);
   assert.equal(receipt.providerError, 'DIGITAL_DELIVERY_REVIEW_PENDING');
@@ -483,6 +486,51 @@ test('application preview preserves verified payment and leaves delivery in revi
   }).tick();
   assert.equal((await f.repo.events(id)).length, 1);
   assert.equal(f.captures, 1);
+});
+test('paid receipt persists in SQLite across reopen; historical paid rows remain readable without writes', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'digital-receipt-'));
+  const filename = join(directory, 'orders.sqlite');
+  const f = fixture(t, {}, filename);
+  let reopened;
+  t.after(() => {
+    try { reopened?.close(); } finally {
+      for (const suffix of ['', '-wal', '-shm']) rmSync(filename + suffix, { force: true });
+      rmdirSync(directory);
+    }
+  });
+  const quoted = await f.order();
+  assert.equal(quoted.receipt, undefined);
+  await f.service.createPaypal(user, quoted.id);
+  assert.equal((await f.service.get(user, quoted.id)).receipt, undefined);
+  await f.service.confirm(user, quoted.id);
+  const first = await f.service.get(user, quoted.id);
+  const stored = JSON.parse((await f.repo.get(quoted.id)).product_json);
+  assert.deepEqual(stored.receiptPresentation, first.receipt);
+  assert.equal(stored.idProducto, phone.idProducto);
+  f.db.close();
+  reopened = openDigitalDatabase(filename);
+  const repo = createDigitalRepository(reopened);
+  assert.deepEqual((await repo.receipt(await repo.get(quoted.id))).receipt, first.receipt);
+  assert.equal((await repo.receipt((await repo.list(user.subject))[0])).receipt.testAuthorization, first.receipt.testAuthorization);
+  // This synthetic row now represents an older order with no presentation snapshot.
+  delete stored.receiptPresentation;
+  const historical = JSON.stringify(stored);
+  reopened.prepare('UPDATE digital_orders SET product_json=? WHERE id=?').run(historical, quoted.id);
+  const legacy = await repo.receipt(await repo.get(quoted.id));
+  assert.equal(legacy.receipt.testAuthorization, first.receipt.testAuthorization);
+  assert.equal(reopened.prepare('SELECT product_json FROM digital_orders WHERE id=?').get(quoted.id).product_json, historical);
+  assert.equal(f.captures, 1);
+});
+test('an expired async payment guard cannot persist a receipt or payment', async t => {
+  const f = fixture(t), order = await f.order();
+  await assert.rejects(f.repo.paid(order.id, { captureId: 'SYNTHETICCAPTURE' }, async () => {
+    await Promise.resolve();
+    throw new PaymentError(409, 'DIGITAL_ORDER_BUSY');
+  }), e => e.code === 'DIGITAL_ORDER_BUSY');
+  const unchanged = await f.service.get(user, order.id);
+  assert.equal(unchanged.receipt, undefined);
+  assert.equal(unchanged.captureId, null);
+  assert.equal(unchanged.state, 'QUOTED');
 });
 test('simulación rechaza caché ausente/incompleta/inválida y productos sin política sin intentar refrescar', async t => {
   for (const saved of [null, {

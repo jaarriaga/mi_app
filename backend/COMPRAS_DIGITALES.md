@@ -356,3 +356,24 @@ Resultado de la entrega simulada anterior: 62 pruebas Node y 51 pruebas Flutter 
 no encuentra errores ni warnings; devuelve 7 observaciones informativas heredadas en
 `mail_helper.dart`, `main.dart`, `editar_usuario_page.dart` y `productos_admin_page.dart`.
 El comando analyze devuelve código 1 por esas observaciones. `git diff --check` pasa.
+
+## Comprobante con autorización de prueba y leyenda del servicio
+
+Las compras con `fulfillment_mode=simulated` y captura PayPal verificada incluyen
+`receipt.testAuthorization`, un string de diez dígitos presentado como
+**Número de autorización (prueba)**. Es una referencia de presentación de la app:
+no se usa como UPC, ID_TX, NUM_AUTORIZACION ni evidencia de entrega del proveedor.
+El estado y los identificadores auténticos del proveedor conservan su significado.
+
+Al registrar la captura, la misma transacción guarda el comprobante en
+`digital_orders.product_json.receiptPresentation`. No requiere tablas ni migraciones
+nuevas en SQLite o PostgreSQL. Para compras antiguas pagadas sin ese campo, la
+presentación deriva el mismo número de los identificadores ya persistidos, sin
+reescribir la orden, reenviar solicitudes ni volver a cobrar.
+
+`receipt.legend` utiliza el campo `legend` del producto guardado al cotizar; cuando
+falta, usa instrucciones locales sin inventar teléfonos ni condiciones legales.
+El comprobante mantiene la leyenda y el número al reabrir el historial. En modo
+`demo` nunca genera una autorización de prueba: continúa mostrando únicamente
+la autorización auténtica recibida del proveedor. Las leyendas del catálogo son
+información del servicio y no confirman su entrega.

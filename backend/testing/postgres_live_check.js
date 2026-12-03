@@ -103,6 +103,10 @@ try{
   let r=await fetch(`${base}/digital-orders/${digital.id}`,{headers:{Authorization:`Bearer ${token}`}});let receipt=await r.json();
   assert.equal(receipt.state,'MANUAL_REVIEW');assert.equal(receipt.paymentStatus,'COMPLETED');assert.ok(receipt.captureId);
   assert.equal(receipt.transactionId,null);assert.equal(receipt.authorization,null);
+  assert.match(receipt.receipt.testAuthorization,/^[1-9][0-9]{9}$/);
+  assert.equal(receipt.receipt.legend,p.legend);
+  const receiptSnapshot=JSON.parse((await cloud.database.prepare('SELECT product_json FROM digital_orders WHERE id=?').get(digital.id)).product_json).receiptPresentation;
+  assert.deepEqual(receiptSnapshot,receipt.receipt);
   const noCalls={async getCatalog(){assert.fail('disabled updater cannot contact Gestopago');}};
   const disabled=createCatalogUpdater({store:cloud.catalogStore,client:noCalls,enabled:false});assert.equal((await disabled.runOnce()).state,'DISABLED');
   const reserved=await Promise.all([cloud.catalogStore.reserve(Date.now(),'America/Mexico_City'),createPostgresResources({pool,schema}).catalogStore.reserve(Date.now(),'America/Mexico_City')]);
@@ -111,6 +115,7 @@ try{
   await stop();({base,cloud}=await boot());
   r=await fetch(`${base}/app/profile`,{headers:{Authorization:`Bearer ${token}`}});assert.equal(r.status,200);assert.equal((await r.json()).id,registered.id);
   r=await fetch(`${base}/digital-orders?filter=incidents`,{headers:{Authorization:`Bearer ${token}`}});const history=await r.json();assert.equal(history.orders[0].id,digital.id);assert.equal(history.orders[0].captureId,receipt.captureId);
+  assert.deepEqual(history.orders[0].receipt,receipt.receipt);
   assert.equal((await cloud.catalogStore.readSnapshot()).fetchedAt,before);
   assert.equal(captures,2);
   phase='synthetic-import';
